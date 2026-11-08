@@ -61,7 +61,19 @@ src/
 - [x] WaterView — บันทึกผลวัด 7 พารามิเตอร์ → คำแนะนำปรุงน้ำ + dosing preview (ไม่บันทึก) + ตั้งค่าเป้าหมาย min/max + ประวัติ
 - [x] CommerceView — tab คู่ค้า (CRUD) + tab ซื้อขาย (**preview กำไรสด** ตาม ข้อ 4.5, advance status QUOTE→CONFIRMED→DONE, ลบ)
 - [x] LedgerView — ตารางบัญชี + dialog เพิ่มรายการ manual
-- [ ] **ถัดไป:** กราฟ (รายเดือน/ความแน่นเทียบเวลา), จัดการ ReminderRule, OutreachLog (ไล่ทักคู่ค้าต่อรอบ), จัดการกล่อง/ถังกรอง, DosingCalibration UI
+- [x] SubstancesView — คลังสาร & จุลินทรีย์ (CRUD แยกหมวด MINERAL/MICROORGANISM/OTHER, flag needsPrep/needsRepurchase)
+- [x] **ขายยกล็อต** (CommerceView) — ปุ่ม "ขายยกล็อต" → ดึงปู status READY (เก่าก่อน) อัตโนมัติตามจำนวนตัว/น้ำหนัก กก. (ไม่พอเตือน shortfall) → preview กำไรสด (รายรับจาก ราคา/กก. × กก. หรือใส่ราคารวมเอง) → ยืนยัน: mark crab SOLD + กระจาย sellPrice ตามน้ำหนัก + SELL transaction (DONE) เข้า ledger
+- [x] TasksView — คลิกงานดูรายละเอียด (dialog) + **badge แดงนับงานค้างบนเมนู** (`stores/tasks.ts` → App.vue nav)
+- [x] RemindersView — จัดการ ReminderRule (เพิ่ม/แก้/ลบ/เปิด-ปิด) รองรับ INTERVAL_DAYS/MONTHS/CRON/EVENT → ตั้ง "เติมจุลินทรีย์ทุก N วัน" ได้เอง; tick สร้าง Task + เมลเตือน
+- [x] box grid: แก้ mobile — เมาส์ลากระบาย / มือถือแตะเลือก + เลื่อนจอได้ (เลิกใช้ touch-action:none; แยก pointerType)
+- [x] InventoryView — คลังของ (CRUD + ปรับสต็อก +/− + แจ้งของใกล้หมด); backend โมดูล G (`/api/inventory`); **สร้าง Task RESTOCK ทันทีที่ตัดสต็อกต่ำกว่าเกณฑ์** (ไม่ต้องรอ cron) + tick เป็น safety net + เติมพ้นเกณฑ์ปิดงานเอง
+- [x] DosingView — **สูตรปรุงน้ำ**: ตั้ง DosingCalibration ("เบกกิ้งโซดา 1 ช้อน → Alk +1.5") + DosingRule ("Alk ต่ำ → เติมเบกกิ้งโซดา"); ตั้งเสร็จ → หน้า "น้ำ" คำนวณ `dose=(max−current)/effect` ให้อัตโนมัติ (ต้องมี WaterTarget.maxTarget ด้วย)
+- [x] **ล็อกปูให้ลูกค้าประจำ** (ข้อ 1) — CrabsView ฟอร์มปูมี dropdown "ล็อกให้ลูกค้าประจำ" (`lockedForBuyerId`, เลือกได้เฉพาะ contact ที่ `isRegular` + BUYER/BOTH); หน้าขายยกล็อต **กันไม่ดึงปูที่ล็อกให้คนอื่น** + ดึงปูที่ล็อกให้ผู้ซื้อรายนั้นขึ้นก่อน (ฟิลด์มีใน schema/route อยู่แล้ว — ไม่ต้อง migrate)
+- [x] **กล่องปูแสดงไซส์+เนื้อ/ไข่+ล็อก** (ข้อ 6) — box face โชว์ ขีด (`khitLabel`=น้ำหนัก/100) + ป้ายเนื้อ(ฟ้า)/ไข่(ส้ม) + ✓ พร้อมขาย + 🔒 ล็อก (สายพันธุ์ปูดำ/ขาวทองหลาง = future, ยังไม่ทำ schema)
+- [x] **ขายยกล็อต v2** (ข้อ 4,5) — เพิ่มกรองไซส์ min/max ขีด; ระบบเลือกปูให้ตามเป้า (`autoPick`) แต่ **ติ๊กเลือก/เอาออกเองได้** (ตาราง candidates มี checkbox, `selectedIds` เป็น source of truth, re-pick เมื่อเป้า/ตัวกรอง/ผู้ซื้อเปลี่ยนผ่าน `pickSignature` watch)
+- [x] **ประวัติวัดน้ำ v2** (ข้อ 7) — expansion panel ต่อรอบ: โชว์ครบ 7 ค่า + วันที่ + **เทียบรอบก่อน (delta ↑/↓)** + ปุ่ม "ดูคำแนะนำปรุงน้ำรอบนี้" (recompute ผ่าน `dosingPreview` ไม่ต้อง persist); แก้บั๊กเดิมที่โชว์แค่ 3 ค่า
+- `lib/format.ts` เพิ่ม `toKhit()`/`khitLabel()` (ขีด = 100 ก.)
+- [ ] **ถัดไป:** กราฟ (ความแน่นเทียบเวลา), OutreachLog (ไล่ทักคู่ค้าต่อรอบ), SubstancePrep (จับเวลาเพาะจุลินทรีย์ — ต้องเพิ่ม backend), จัดการถังกรอง, สายพันธุ์ปู (ปูดำ/ขาวทองหลาง — ต้อง migrate)
 
 ## หมายเหตุ implementation
 - ทุกหน้าที่ผูกระบบ: `onMounted(() => systemStore.load().then(load))` + `watch(activeId, load)`

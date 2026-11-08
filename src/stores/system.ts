@@ -24,8 +24,13 @@ export const useSystemStore = defineStore('system', () => {
     waterVolumeL?: number | null
     rows?: number
     cols?: number
+    notifyEmail?: string | null
   }) {
-    const sys = await systemApi.create({ name: payload.name, waterVolumeL: payload.waterVolumeL ?? null })
+    const sys = await systemApi.create({
+      name: payload.name,
+      waterVolumeL: payload.waterVolumeL ?? null,
+      notifyEmail: payload.notifyEmail ?? null,
+    })
     if (payload.rows && payload.cols) {
       await systemApi.generateGrid(sys.id, { rows: payload.rows, cols: payload.cols })
     }
