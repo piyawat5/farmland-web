@@ -1,188 +1,101 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { tokenStore } from '@/lib/token'
-import { setAuthExpiredHandler } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth'
+import { useAttentionStore } from '@/stores/attention'
+import { useAdminStore } from '@/stores/admin'
 
-// route ที่แสดงในเมนูนำทาง (ต้อง login ทั้งหมด)
-const navRoutes: RouteRecordRaw[] = [
-  // ── ภาพรวม ──
-  {
-    path: '/',
-    name: 'dashboard',
-    component: () => import('@/views/DashboardView.vue'),
-    meta: { title: 'แดชบอร์ด', icon: 'mdi-view-dashboard', group: 'overview' },
-  },
-  {
-    path: '/tasks',
-    name: 'tasks',
-    component: () => import('@/views/TasksView.vue'),
-    meta: { title: 'งานที่ต้องทำ', icon: 'mdi-bell-ring', group: 'overview' },
-  },
-  {
-    path: '/calendar',
-    name: 'calendar',
-    component: () => import('@/views/CalendarView.vue'),
-    meta: { title: 'ปฏิทิน', icon: 'mdi-calendar-month', group: 'overview' },
-  },
-  // ── การเลี้ยงปู ──
-  {
-    path: '/crabs',
-    name: 'crabs',
-    component: () => import('@/views/CrabsView.vue'),
-    meta: { title: 'ปู', icon: 'mdi-fishbowl', group: 'care' },
-  },
-  {
-    path: '/progress',
-    name: 'progress',
-    component: () => import('@/views/ProgressView.vue'),
-    meta: { title: 'พัฒนาการปู', icon: 'mdi-chart-timeline-variant', group: 'care' },
-  },
-  {
-    path: '/feeding-analysis',
-    name: 'feeding-analysis',
-    component: () => import('@/views/FeedingAnalysisView.vue'),
-    meta: { title: 'วิเคราะห์อาหาร', icon: 'mdi-chart-bar-stacked', group: 'care' },
-  },
-  {
-    path: '/crab-log',
-    name: 'crab-log',
-    component: () => import('@/views/CrabLogView.vue'),
-    meta: { title: 'ประวัติปูทั้งหมด', icon: 'mdi-history', group: 'care' },
-  },
-  {
-    path: '/water',
-    name: 'water',
-    component: () => import('@/views/WaterView.vue'),
-    meta: { title: 'น้ำ & ปรุงน้ำ', icon: 'mdi-water', group: 'care' },
-  },
-  // ── คลัง & สูตร/ตั้งค่า ──
-  {
-    path: '/dosing',
-    name: 'dosing',
-    component: () => import('@/views/DosingView.vue'),
-    meta: { title: 'สูตรปรุงน้ำ', icon: 'mdi-beaker-plus', group: 'stock' },
-  },
-  {
-    path: '/substances',
-    name: 'substances',
-    component: () => import('@/views/SubstancesView.vue'),
-    meta: { title: 'คลังสาร & จุลินทรีย์', icon: 'mdi-flask', group: 'stock' },
-  },
-  {
-    path: '/inventory',
-    name: 'inventory',
-    component: () => import('@/views/InventoryView.vue'),
-    meta: { title: 'คลังของ', icon: 'mdi-package-variant-closed', group: 'stock' },
-  },
-  {
-    path: '/reminders',
-    name: 'reminders',
-    component: () => import('@/views/RemindersView.vue'),
-    meta: { title: 'การแจ้งเตือนตามรอบ', icon: 'mdi-bell-cog', group: 'stock' },
-  },
-  // ── หมู่บ้านฟาร์ม (Phase 23) ──
-  {
-    path: '/village/my-farm',
-    name: 'my-farm',
-    component: () => import('@/views/MyFarmView.vue'),
-    meta: { title: 'ฟาร์มของฉัน', icon: 'mdi-home-heart', group: 'village' },
-  },
-  {
-    path: '/village',
-    name: 'village',
-    component: () => import('@/views/FarmVillageView.vue'),
-    meta: { title: 'เยี่ยมชมฟาร์ม', icon: 'mdi-map-marker-radius', group: 'village' },
-  },
-  // ── การเงิน & ซื้อขาย (ล่างสุด) ──
-  {
-    path: '/commerce',
-    name: 'commerce',
-    component: () => import('@/views/CommerceView.vue'),
-    meta: { title: 'คู่ค้า & ขายปู', icon: 'mdi-handshake', group: 'commerce' },
-  },
-  {
-    path: '/ledger',
-    name: 'ledger',
-    component: () => import('@/views/LedgerView.vue'),
-    meta: { title: 'สมุดบัญชี', icon: 'mdi-cash-multiple', group: 'commerce' },
-  },
-  {
-    path: '/report',
-    name: 'report',
-    component: () => import('@/views/ReportView.vue'),
-    meta: { title: 'รายงาน', icon: 'mdi-file-chart', group: 'commerce' },
-  },
-]
+// ════════════════════════════════════════════════════════════════════
+//  ชั้นสิทธิ์ของหน้า (ตรงกับ backend):
+//    meta.public      ไม่ต้องล็อกอิน
+//    (ไม่มี meta)      ล็อกอินแล้วพอ — หน้าแพ็กเกจ/รอเปิดใช้งาน
+//    meta.needsAccess ต้องมีสิทธิ์ใช้งาน (ไม่มี → พาไปหน้าแพ็กเกจ)
+//    meta.admin       หลังบ้าน
+// ════════════════════════════════════════════════════════════════════
 
-// route สาธารณะ (ไม่ต้อง login) — login / register / oauth callback
-const publicRoutes: RouteRecordRaw[] = [
-  {
-    path: '/login',
-    name: 'login',
-    component: () => import('@/views/LoginView.vue'),
-    meta: { title: 'เข้าสู่ระบบ', public: true },
-  },
-  {
-    path: '/register',
-    name: 'register',
-    component: () => import('@/views/RegisterView.vue'),
-    meta: { title: 'สมัครสมาชิก', public: true },
-  },
-  {
-    path: '/oauth/callback',
-    name: 'oauth-callback',
-    component: () => import('@/views/OAuthCallbackView.vue'),
-    meta: { title: 'กำลังเข้าสู่ระบบ', public: true },
-  },
-  // หน้าร้าน public (ข้อ 5) — ลูกค้าแสกน QR ไม่ต้อง login
-  {
-    path: '/shop/:slug',
-    name: 'public-shop',
-    component: () => import('@/views/PublicShopView.vue'),
-    meta: { title: 'สั่งปู', public: true },
-  },
-]
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+    needsAccess?: boolean
+    admin?: boolean
+    title?: string
+    /** หน้าที่ยังไม่ได้สร้าง — บอกว่าจะมาในเฟสไหน */
+    phase?: string
+    icon?: string
+  }
+}
 
-// route ที่ต้อง login แต่ "ไม่แสดงในเมนู"
-// ⚠️ route ที่มี param ต้องอยู่ตรงนี้เท่านั้น — ถ้าไปอยู่ใน navRoutes เมนูจะขึ้นเป็นรายการที่คลิกแล้วพัง
-const hiddenRoutes: RouteRecordRaw[] = [
-  {
-    path: '/village/farm/:systemId',
-    name: 'farm-space',
-    component: () => import('@/views/FarmSpaceView.vue'),
-    meta: { title: 'เยี่ยมชมฟาร์ม' },
-  },
-]
-
-export { navRoutes }
-
-export const router = createRouter({
-  history: createWebHistory(),
-  routes: [...navRoutes, ...publicRoutes, ...hiddenRoutes],
+const soon = (path: string, name: string, title: string, phase: string, icon: string): RouteRecordRaw => ({
+  path,
+  name,
+  component: () => import('@/views/ComingSoonView.vue'),
+  meta: { needsAccess: true, title, phase, icon },
 })
 
-// ── guard: ต้อง login ก่อนเข้าหน้าใน app (ข้อ 1.2.5) ──────────────────
-router.beforeEach((to) => {
-  const isPublic = to.meta.public === true
-  const loggedIn = !!tokenStore.access
-  if (!isPublic && !loggedIn) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+const routes: RouteRecordRaw[] = [
+  { path: '/login', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { public: true, title: 'เข้าสู่ระบบ' } },
+  { path: '/register', name: 'register', component: () => import('@/views/auth/RegisterView.vue'), meta: { public: true, title: 'สมัครใช้งาน' } },
+  { path: '/oauth/callback', name: 'oauth-callback', component: () => import('@/views/auth/OAuthCallbackView.vue'), meta: { public: true } },
+  { path: '/privacy', name: 'privacy', component: () => import('@/views/legal/PrivacyView.vue'), meta: { public: true, title: 'นโยบายความเป็นส่วนตัว' } },
+  { path: '/data-deletion', name: 'data-deletion', component: () => import('@/views/legal/DataDeletionView.vue'), meta: { public: true, title: 'การลบข้อมูล' } },
+
+  // ล็อกอินแล้วพอ (ยังไม่ต้องจ่าย)
+  { path: '/subscription', name: 'subscription', component: () => import('@/views/SubscriptionView.vue'), meta: { title: 'แพ็กเกจของฉัน' } },
+
+  {
+    path: '/',
+    component: () => import('@/layout/AppLayout.vue'),
+    children: [
+      { path: '', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { needsAccess: true, title: 'หน้าแรก' } },
+      { path: 'profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { needsAccess: true, title: 'บัญชี & การแจ้งเตือน' } },
+      soon('crabs', 'crabs', 'กล่องปู', 'P2', 'pi-th-large'),
+      soon('water', 'water', 'น้ำ', 'P5', 'pi-wave-pulse'),
+      soon('feed', 'feed', 'อาหารปู', 'P4', 'pi-shopping-bag'),
+      soon('reminders', 'reminders', 'แจ้งเตือน', 'P3', 'pi-bell'),
+      soon('ledger', 'ledger', 'บัญชี', 'P6', 'pi-wallet'),
+      soon('history', 'history', 'ประวัติปู', 'P7', 'pi-history'),
+      soon('village', 'village', 'หมู่บ้านฟาร์ม', 'P9', 'pi-map'),
+      soon('learn', 'learn', 'สอนใช้งาน', 'P8', 'pi-graduation-cap'),
+      soon('community', 'community', 'ไอเดีย & แจ้งปัญหา', 'P8', 'pi-lightbulb'),
+
+      { path: 'admin', name: 'admin', component: () => import('@/views/admin/AdminOverviewView.vue'), meta: { admin: true, title: 'หลังบ้าน' } },
+      { path: 'admin/users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue'), meta: { admin: true, title: 'ผู้ใช้ & สิทธิ์' } },
+      { path: 'admin/slips', name: 'admin-slips', component: () => import('@/views/admin/AdminSlipsView.vue'), meta: { admin: true, title: 'สลิปรอตรวจ' } },
+      { path: 'admin/plans', name: 'admin-plans', component: () => import('@/views/admin/AdminPlansView.vue'), meta: { admin: true, title: 'แพ็กเกจ & ราคา' } },
+      { path: 'admin/settings', name: 'admin-settings', component: () => import('@/views/admin/AdminSettingsView.vue'), meta: { admin: true, title: 'ตั้งค่าร้าน' } },
+    ],
+  },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.init()
+
+  if (to.meta.public) {
+    // ล็อกอินอยู่แล้วเปิดหน้าเข้าสู่ระบบ → พาเข้าแอปเลย
+    if (auth.isLoggedIn && (to.name === 'login' || to.name === 'register')) {
+      return auth.canUseApp ? { name: 'home' } : { name: 'subscription' }
+    }
+    return true
   }
-  // login แล้วแต่ยังเข้าหน้า login/register → เด้งกลับหน้าแรก
-  if (isPublic && loggedIn && (to.name === 'login' || to.name === 'register')) {
-    return { path: '/' }
-  }
+  if (!auth.isLoggedIn) return { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} }
+  if (to.meta.admin && !auth.isAdmin) return { name: 'home' }
+  if (to.meta.needsAccess && !auth.canUseApp) return { name: 'subscription' }
   return true
 })
 
-// เมื่อ session หมดอายุ (refresh ใช้ไม่ได้) → เด้งไป login
-setAuthExpiredHandler(() => {
-  if (router.currentRoute.value.meta.public !== true) {
-    router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
-  }
-})
-
+// โหลดป้าย ⚠ ใหม่ทุกครั้งที่เปลี่ยนหน้า (เบาๆ — 1 request, ไม่ซ้อนกัน)
 router.afterEach((to) => {
-  document.title = `${(to.meta.title as string) ?? ''} · ฟาร์มปู`
+  const auth = useAuthStore()
+  document.title = to.meta.title ? `${to.meta.title} · ระบบจัดการปู` : 'ระบบจัดการปู'
+  if (!auth.isLoggedIn || !auth.canUseApp) return
+  useAttentionStore().load()
+  if (auth.isAdmin) useAdminStore().refreshCounts()
 })
 
 export default router

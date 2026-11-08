@@ -1,80 +1,105 @@
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { authApi } from '@/services'
+import { api } from '@/api'
+import type { Me, WeightUnit } from '@/api/types'
 import { tokenStore } from '@/lib/token'
-import type { AuthUser, CrabSystem } from '@/types/api'
+import { adoptThemePrefs, onThemeChange, type ThemePrefs } from '@/lib/theme'
 
 // ════════════════════════════════════════════════════════════════════
-//  Auth store — สถานะ login + สิทธิ์ (RBAC ข้อ 1.2)
-//  token เก็บใน localStorage ผ่าน tokenStore (interceptor ใน lib/api ใช้ร่วม)
+//  ผู้ใช้ปัจจุบัน + สิทธิ์ใช้งาน (access) — router ใช้ตัดสินว่าจะพาไปหน้าไหน
+//  ⚠️ บทเรียน v1: computed ต้องอ่าน ref ก่อน getter ของ localStorage ไม่งั้น short-circuit
+//     แล้วไม่มี reactive dependency เลย → ค้างค่าแรกตลอด (ต้นเหตุทัวร์ไม่เด้งหลัง OAuth)
 // ════════════════════════════════════════════════════════════════════
+
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<AuthUser | null>(tokenStore.getUser())
+  const me = ref<Me | null>(null)
+  /** ลองโหลด /me แล้วหรือยัง (router รอค่านี้ก่อนตัดสินใจ) */
+  const ready = ref(false)
 
-  // ⚠️ ต้องอ่าน user.value "ก่อน" tokenStore.access เสมอ
-  // tokenStore.access เป็น getter อ่าน localStorage ตรงๆ (ไม่ reactive) — ถ้าเช็คมันก่อนแล้วได้ false
-  // (ตอนบูตแอปหลัง OAuth: App.vue setup ทำงานก่อน OAuthCallbackView เขียน token) จะ short-circuit
-  // ทำให้ user.value ไม่เคยถูกอ่าน → computed นี้ไม่มี reactive dependency เลย → cache false ถาวร
-  // → watcher ใน App.vue ไม่ยิงซ้ำ → ทัวร์/realtime/badge ไม่ทำงานจนกว่าจะ refresh
-  const isAuthenticated = computed(() => !!user.value && !!tokenStore.access)
-  const isAdmin = computed(() => user.value?.role === 'ADMIN')
+  const isLoggedIn = computed(() => me.value != null)
+  const isAdmin = computed(() => me.value?.role === 'ADMIN')
+  const access = computed(() => me.value?.access ?? null)
+  const canUseApp = computed(() => me.value?.access.active === true)
+  const weightUnit = computed<WeightUnit>(() => me.value?.weightUnit ?? 'KHIT')
+  const displayName = computed(() => me.value?.name || (me.value?.emailIsPlaceholder ? 'ผู้ใช้' : me.value?.email) || '')
 
-  /** แก้ระบบนี้ได้ไหม — admin ได้หมด, farm owner ได้เฉพาะระบบของตัวเอง (ข้อ 1.2.1) */
-  function canEditSystem(system: Pick<CrabSystem, 'ownerId'> | null | undefined): boolean {
-    if (!user.value) return false
-    if (user.value.role === 'ADMIN') return true
-    return !!system && system.ownerId === user.value.id
+  async function fetchMe() {
+    me.value = await api.auth.me()
+    adoptThemePrefs(me.value.uiPrefs as Partial<ThemePrefs> | null)
+    return me.value
+  }
+
+  /** เรียกครั้งเดียวตอนเปิดแอป */
+  async function init() {
+    if (ready.value) return
+    try {
+      if (tokenStore.access) await fetchMe()
+    } catch {
+      tokenStore.clear()
+      me.value = null
+    } finally {
+      ready.value = true
+    }
+  }
+
+  async function acceptTokens(accessToken: string, refreshToken: string) {
+    tokenStore.set(accessToken, refreshToken)
+    await fetchMe()
   }
 
   async function login(email: string, password: string) {
-    const res = await authApi.login({ email, password })
-    tokenStore.set(res.accessToken, res.refreshToken, res.user)
-    user.value = res.user
+    const t = await api.auth.login(email, password)
+    await acceptTokens(t.accessToken, t.refreshToken)
   }
 
-  async function register(email: string, password: string, name?: string) {
-    const res = await authApi.register({ email, password, name })
-    tokenStore.set(res.accessToken, res.refreshToken, res.user)
-    user.value = res.user
-  }
-
-  /** ดึงโปรไฟล์ปัจจุบันใหม่ (ใช้ตอนเปิดแอป เพื่อ sync role/email ที่อาจเปลี่ยน) */
-  async function fetchMe() {
-    if (!tokenStore.access) return
-    try {
-      const me = await authApi.me()
-      user.value = me
-      tokenStore.setUser(me)
-    } catch {
-      // ปล่อยให้ interceptor จัดการ 401/refresh; ถ้าล้มเหลวจริงจะถูก clear แล้ว
-    }
+  async function register(input: { email: string; password: string; name?: string }) {
+    const t = await api.auth.register(input)
+    await acceptTokens(t.accessToken, t.refreshToken)
   }
 
   async function logout() {
-    try {
-      await authApi.logout(tokenStore.refresh)
-    } catch {
-      // ไม่เป็นไรถ้า revoke ฝั่ง server ล้มเหลว — เคลียร์ฝั่ง client อยู่ดี
-    }
+    await api.auth.logout(tokenStore.refresh)
     tokenStore.clear()
-    user.value = null
+    me.value = null
   }
 
-  /** เคลียร์ session ฝั่ง client (เรียกจาก interceptor เมื่อ refresh หมดอายุ) */
-  function clearSession() {
+  /** session หมดจากที่อื่น (refresh ไม่ผ่าน) — ล้างเฉยๆ ไม่ต้องยิง logout */
+  function dropSession() {
     tokenStore.clear()
-    user.value = null
+    me.value = null
   }
+
+  async function updateProfile(input: { name?: string | null; notifyEmail?: string | null; weightUnit?: WeightUnit }) {
+    me.value = await api.auth.updateProfile(input)
+  }
+
+  /** ค่าหน้าเว็บส่วนตัว — อัปเดตในเครื่องทันที แล้วค่อยส่งขึ้น server (พลาดก็ไม่เป็นไร) */
+  function savePrefs(patch: Record<string, unknown>) {
+    if (!me.value) return
+    me.value.uiPrefs = { ...(me.value.uiPrefs ?? {}), ...patch }
+    api.auth.updatePrefs(patch).catch(() => undefined)
+  }
+
+  // เปลี่ยนธีมแล้วจำข้ามเครื่อง
+  onThemeChange((p) => savePrefs(p))
 
   return {
-    user,
-    isAuthenticated,
+    me,
+    ready,
+    isLoggedIn,
     isAdmin,
-    canEditSystem,
+    access,
+    canUseApp,
+    weightUnit,
+    displayName,
+    init,
+    fetchMe,
+    acceptTokens,
     login,
     register,
-    fetchMe,
     logout,
-    clearSession,
+    dropSession,
+    updateProfile,
+    savePrefs,
   }
 })

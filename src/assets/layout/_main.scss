@@ -1,0 +1,14 @@
+.layout-main-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    justify-content: space-between;
+    padding: 5rem 1rem 0 2rem;
+    transition: margin-left var(--layout-section-transition-duration);
+}
+
+.layout-main {
+    box-shadow: 0 4px 12px 0px rgba(0, 0, 0, 0.25);
+    flex: 1 1 auto;
+    border-radius: 0.75rem;
+}

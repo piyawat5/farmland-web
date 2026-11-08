@@ -327,15 +327,15 @@ const SPARKS = Array.from({ length: 12 }, (_, i) => i * 30) // มุมปร�
 </template>
 
 <style scoped>
-/* ข้อ 1.1: ยึด "กรอบจอ" ใต้ navbar (ไม่ใช่กรอบเพจ)
-   --v-layout-top/left/right/bottom = ตัวแปรที่ Vuetify ตั้งบน v-main ตาม app-bar/drawer
-   → ฉากไม่โดน navbar ทับ และของที่ยึดล่างอยู่ก้นจอ เห็นตลอดโดยไม่ต้องเลื่อนสุดหน้า */
+/* v2: ยึด "กรอบจอ" ใต้ topbar ของ Sakai (สูง 4rem) — ฉากไม่โดน topbar ทับ
+   และของที่ยึดล่างอยู่ก้นจอ เห็นตลอดโดยไม่ต้องเลื่อนสุดหน้า · อยู่หลังการ์ดเนื้อหา (z-index 0)
+   "ลดแอนิเมชัน" ในโปรไฟล์ = html.fd-still หยุดการเคลื่อนไหวทั้งหมด (ฉากยังอยู่แบบนิ่ง) */
 .theme-decor {
   position: fixed;
-  top: var(--v-layout-top, 64px);
-  left: var(--v-layout-left, 0px);
-  right: var(--v-layout-right, 0px);
-  bottom: var(--v-layout-bottom, 0px);
+  top: 4rem;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;

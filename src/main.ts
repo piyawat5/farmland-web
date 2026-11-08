@@ -1,15 +1,50 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import VueApexCharts from 'vue3-apexcharts'
+import PrimeVue from 'primevue/config'
+import ConfirmationService from 'primevue/confirmationservice'
+import ToastService from 'primevue/toastservice'
+import Tooltip from 'primevue/tooltip'
+
+import '@/assets/styles.scss'
+import '@/assets/tailwind.css'
+
 import App from './App.vue'
 import router from './router'
-import vuetify from './plugins/vuetify'
-import './styles/global.css'
-import './styles/receipt.css' // เอกสารใบเสร็จ/ใบเสนอราคา (ใช้ร่วม Commerce + หน้าร้าน public)
+import { AppPreset } from './theme/preset'
+import { applyTheme } from './lib/theme'
 
-createApp(App)
-  .use(createPinia())
-  .use(router)
-  .use(vuetify)
-  .use(VueApexCharts) // กราฟแดชบอร์ด (ข้อ 2.1) — ลงทะเบียน <apexchart> global
-  .mount('#app')
+const app = createApp(App)
+
+app.use(createPinia())
+app.use(router)
+app.use(PrimeVue, {
+  theme: {
+    preset: AppPreset,
+    // ธีมมืด = class app-dark บน <html> (lib/theme.ts สลับให้)
+    options: { darkModeSelector: '.app-dark', cssLayer: false },
+  },
+  locale: {
+    accept: 'ตกลง',
+    reject: 'ยกเลิก',
+    emptyMessage: 'ไม่มีข้อมูล',
+    emptySearchMessage: 'ไม่พบที่ค้นหา',
+    emptySelectionMessage: 'ยังไม่ได้เลือก',
+    choose: 'เลือกไฟล์',
+    upload: 'อัปโหลด',
+    cancel: 'ยกเลิก',
+    dayNames: ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'],
+    dayNamesShort: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
+    dayNamesMin: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
+    monthNames: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
+    monthNamesShort: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
+    today: 'วันนี้',
+    clear: 'ล้าง',
+    firstDayOfWeek: 0,
+  },
+})
+app.use(ToastService)
+app.use(ConfirmationService)
+app.directive('tooltip', Tooltip)
+
+applyTheme() // ใส่ธีมก่อน mount กันจอกระพริบสว่าง→มืด
+app.mount('#app')

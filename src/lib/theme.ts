@@ -1,47 +1,86 @@
-import { computed, ref } from 'vue'
-import { useTheme } from 'vuetify'
-import { themeName, appbarGradients, type ThemeFamily, type ThemeMode } from '@/plugins/themes'
+import { computed, reactive } from 'vue'
+import { updatePrimaryPalette } from '@primeuix/themes'
+import { paletteOf } from '@/theme/preset'
+import { familyDef, THEME_FAMILIES, type ThemeFamily, type ThemeMode } from '@/theme/families'
 
-// ── จัดการธีม family + mode (ข้อ 1.2) ──────────────────────────────────
-// แยก state 2 ตัว: family (โทนเทศกาล) กับ mode (light/dark) — เปลี่ยนอิสระต่อกัน
-// เก็บ localStorage และอัปเดตธีม Vuetify (`<family>-<mode>`) ทันที
-const family = ref<ThemeFamily>(readFamily())
-const mode = ref<ThemeMode>(readMode())
+// ════════════════════════════════════════════════════════════════════
+//  ธีมของแอป: เทศกาล (family) × มืด/สว่าง (mode) + ลดแอนิเมชัน
+//  - ผู้ใช้ใหม่ได้ "มืด" เป็นค่าเริ่มต้น (ฟีดแบ็คข้อ 4.2)
+//  - จำในเครื่อง (localStorage) ทันที กันจอกระพริบตอนเปิดแอป แล้วซิงค์ขึ้น server (uiPrefs) ให้ข้ามเครื่องได้
+// ════════════════════════════════════════════════════════════════════
 
-function readFamily(): ThemeFamily {
-  const valid: ThemeFamily[] = ['base', 'cny', 'songkran', 'christmas', 'valentine']
-  const raw = localStorage.getItem('themeFamily')
-  return (valid as string[]).includes(raw ?? '') ? (raw as ThemeFamily) : 'base'
+export type ThemePrefs = { themeFamily: ThemeFamily; themeMode: ThemeMode; reduceMotion: boolean }
+
+const LS_KEY = 'farmland.v2.theme'
+const DEFAULTS: ThemePrefs = { themeFamily: 'base', themeMode: 'dark', reduceMotion: false }
+const isFamily = (v: unknown): v is ThemeFamily => THEME_FAMILIES.some((f) => f.value === v)
+
+function sanitize(raw: Partial<ThemePrefs> | null | undefined): ThemePrefs {
+  return {
+    themeFamily: isFamily(raw?.themeFamily) ? raw.themeFamily : DEFAULTS.themeFamily,
+    themeMode: raw?.themeMode === 'light' || raw?.themeMode === 'dark' ? raw.themeMode : DEFAULTS.themeMode,
+    reduceMotion: typeof raw?.reduceMotion === 'boolean' ? raw.reduceMotion : DEFAULTS.reduceMotion,
+  }
 }
-function readMode(): ThemeMode {
-  const raw = localStorage.getItem('themeMode')
-  if (raw === 'dark' || raw === 'light') return raw
-  return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light' // รองรับค่าเก่า
+
+function readLocal(): ThemePrefs {
+  try {
+    return sanitize(JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'))
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(state))
+  } catch {
+    /* โหมดส่วนตัวของเบราว์เซอร์อาจเขียนไม่ได้ — ไม่เป็นไร */
+  }
+}
+
+const state = reactive<ThemePrefs>(readLocal())
+
+// auth store ลงทะเบียนไว้ → เปลี่ยนธีมแล้วบันทึกขึ้น server ด้วย
+let persistRemote: ((p: ThemePrefs) => void) | null = null
+export function onThemeChange(fn: ((p: ThemePrefs) => void) | null) {
+  persistRemote = fn
+}
+
+export function applyTheme() {
+  const root = document.documentElement
+  const def = familyDef(state.themeFamily)
+  root.classList.toggle('app-dark', state.themeMode === 'dark')
+  root.classList.toggle('fd-still', state.reduceMotion)
+  root.style.setProperty('--fd-bar', def.bar[state.themeMode])
+  updatePrimaryPalette(paletteOf(def.palette))
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', def.swatch)
+}
+
+function commit(patch: Partial<ThemePrefs>) {
+  Object.assign(state, patch)
+  saveLocal()
+  applyTheme()
+  persistRemote?.({ ...state })
+}
+
+/** ใช้ค่าจาก server ตอนล็อกอิน (ถ้ามี) — ค่าในเครื่องเป็นแค่ตัวกันกระพริบ */
+export function adoptThemePrefs(remote: Partial<ThemePrefs> | null | undefined) {
+  if (!remote || !('themeMode' in remote || 'themeFamily' in remote || 'reduceMotion' in remote)) return
+  Object.assign(state, sanitize({ ...state, ...remote }))
+  saveLocal()
+  applyTheme()
 }
 
 export function useAppTheme() {
-  const theme = useTheme()
-
-  const isDark = computed(() => mode.value === 'dark')
-  const currentName = computed(() => themeName(family.value, mode.value))
-  const appbarGradient = computed(() => appbarGradients[currentName.value] ?? '')
-
-  function apply() {
-    theme.global.name.value = currentName.value
+  return {
+    family: computed(() => state.themeFamily),
+    mode: computed(() => state.themeMode),
+    isDark: computed(() => state.themeMode === 'dark'),
+    reduceMotion: computed(() => state.reduceMotion),
+    setFamily: (f: ThemeFamily) => commit({ themeFamily: f }),
+    setMode: (m: ThemeMode) => commit({ themeMode: m }),
+    toggleMode: () => commit({ themeMode: state.themeMode === 'dark' ? 'light' : 'dark' }),
+    setReduceMotion: (v: boolean) => commit({ reduceMotion: v }),
   }
-  function setFamily(f: ThemeFamily) {
-    family.value = f
-    localStorage.setItem('themeFamily', f)
-    apply()
-  }
-  function setMode(m: ThemeMode) {
-    mode.value = m
-    localStorage.setItem('themeMode', m)
-    apply()
-  }
-  function toggleMode() {
-    setMode(mode.value === 'dark' ? 'light' : 'dark')
-  }
-
-  return { family, mode, isDark, currentName, appbarGradient, setFamily, setMode, toggleMode, apply }
 }

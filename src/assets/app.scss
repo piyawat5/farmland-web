@@ -1,0 +1,101 @@
+// ════════════════════════════════════════════════════════════════════
+//  สไตล์กลางของแอป v2 — กติกา: พื้นทึบ · ตัวใหญ่อ่านง่าย · ปุ่ม ≥ 44px
+//  แอนิเมชันใช้แค่ transform/opacity · ห้าม backdrop-filter (มือถือร้อน — บทเรียน v1)
+// ════════════════════════════════════════════════════════════════════
+
+// ปุ่มบนจอสัมผัสต้องใหญ่พอให้นิ้วโดนง่าย
+.p-button:not(.p-button-icon-only):not(.p-button-sm) {
+    min-height: 2.75rem;
+}
+.p-button-icon-only:not(.p-button-sm) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+}
+
+// iOS ซูมหน้าจอเองถ้าช่องกรอกเล็กกว่า 16px
+input,
+textarea,
+select {
+    font-size: 16px;
+}
+
+.page-title {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.3;
+}
+.page-sub {
+    color: var(--text-color-secondary);
+    margin: 0.25rem 0 0;
+}
+
+// ── ป้าย ⚠ นำทาง (AttentionMark) ─────────────────────────────────────
+.fd-attention-dot {
+    position: absolute;
+    top: -0.55rem;
+    right: -0.55rem;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #1f1300;
+    font-size: 0.85rem;
+    box-shadow: 0 0 0 3px var(--surface-card);
+    pointer-events: none;
+    animation: fd-attention-pulse 1.6s ease-in-out infinite;
+
+    &.is-urgent {
+        background: #ef4444;
+        color: #fff;
+    }
+}
+@keyframes fd-attention-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.18);
+        opacity: 0.85;
+    }
+}
+
+// ⚠ ข้างชื่อเมนูใน sidebar
+.fd-menu-attention {
+    margin-left: auto;
+    color: #f59e0b;
+    animation: fd-attention-pulse 1.6s ease-in-out infinite;
+}
+.fd-menu-badge {
+    margin-left: auto;
+    min-width: 1.6rem;
+    height: 1.6rem;
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+// ลดแอนิเมชัน: ตั้งในโปรไฟล์ หรือเครื่องตั้ง reduced-motion ไว้
+html.fd-still *,
+html.fd-still *::before,
+html.fd-still *::after {
+    animation: none !important;
+    transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .fd-attention-dot,
+    .fd-menu-attention {
+        animation: none;
+    }
+}
