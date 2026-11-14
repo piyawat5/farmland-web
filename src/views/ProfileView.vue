@@ -8,6 +8,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
 import { useAppTheme } from '@/lib/theme'
 import { WEIGHT_UNITS } from '@/lib/format'
+import { EMAIL_HOUR_CHIPS } from '@/lib/reminders'
+import { playAlert } from '@/lib/sound'
 import { THEME_FAMILIES } from '@/theme/families'
 
 // บัญชี & การแจ้งเตือน — ตั้งค่าส่วนตัวทั้งหมดอยู่หน้านี้หน้าเดียว (v2 ไม่มีเมนู "การตั้งค่า" แยก)
@@ -64,6 +66,58 @@ async function saveName() {
     savingName.value = false
   }
 }
+
+// ── เวลาส่งอีเมลสรุปงานค้าง (ค่าเริ่มต้น 08/12/16/20) ──
+// แตะแล้วเปลี่ยนบนจอทันที แล้วค่อยบันทึก "ค่าสุดท้าย" ครั้งเดียว
+// ⚠️ เจอจริงตอนทดสอบ: ถ้าบันทึกทุกครั้งที่แตะ แล้วแตะ 2 ปุ่มติดกันเร็วๆ ครั้งที่ 2 คิดจากค่าเก่า → ครั้งแรกหาย
+const hours = ref<number[]>([...(auth.me?.emailHours ?? [])])
+let hoursTimer: ReturnType<typeof setTimeout> | null = null
+let hoursSaving = false
+watch(
+  () => auth.me?.emailHours,
+  (h) => {
+    if (!hoursTimer && !hoursSaving) hours.value = [...(h ?? [])]
+  },
+)
+const pad = (h: number) => String(h).padStart(2, '0')
+function toggleHour(h: number) {
+  hours.value = hours.value.includes(h) ? hours.value.filter((x) => x !== h) : [...hours.value, h].sort((a, b) => a - b)
+  if (hoursTimer) clearTimeout(hoursTimer)
+  hoursTimer = setTimeout(saveHours, 600)
+}
+async function saveHours() {
+  hoursTimer = null
+  hoursSaving = true
+  try {
+    await auth.updateProfile({ emailHours: hours.value })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+    hours.value = [...(auth.me?.emailHours ?? [])]
+  } finally {
+    hoursSaving = false
+  }
+}
+const testing = ref(false)
+async function testEmail() {
+  testing.value = true
+  try {
+    const r = await api.reminders.testEmail()
+    toast.add({ severity: 'success', summary: `ส่งอีเมลทดสอบไปที่ ${r.sentTo} แล้ว`, detail: 'ถ้าไม่เห็นในกล่องจดหมาย ลองดูในจดหมายขยะ (Spam)', life: 6000 })
+  } catch (e) {
+    toast.add({ severity: 'warn', summary: errorMessage(e), life: 5000 })
+  } finally {
+    testing.value = false
+  }
+}
+
+// ── เสียงเตือนงานด่วน ──
+const sound = computed({
+  get: () => auth.me?.uiPrefs?.sound !== false,
+  set: (v: boolean) => {
+    auth.savePrefs({ sound: v })
+    if (v) void playAlert()
+  },
+})
 
 const unit = computed({
   get: () => auth.weightUnit,
@@ -131,6 +185,40 @@ const providerLabel: Record<string, string> = { GOOGLE: 'Google', LINE: 'LINE', 
           <Button label="บันทึก" icon="pi pi-save" :loading="savingEmail" @click="saveEmail()" />
         </div>
       </AttentionMark>
+
+      <div v-if="auth.me?.notifyEmail" class="flex flex-col gap-2 mt-5">
+        <div class="font-semibold text-lg">ส่งสรุปงานค้างตอนกี่โมง</div>
+        <div class="fd-hours">
+          <button
+            v-for="h in EMAIL_HOUR_CHIPS"
+            :key="h"
+            type="button"
+            class="fd-hour"
+            :class="{ 'is-on': hours.includes(h) }"
+            :aria-pressed="hours.includes(h)"
+            @click="toggleHour(h)"
+          >
+            {{ pad(h) }}:00
+          </button>
+        </div>
+        <p class="text-sm text-muted-color m-0">
+          {{ hours.length ? `ส่งวันละ ${hours.length} ครั้ง · ` : 'ไม่ได้เลือกเวลา = ไม่ส่งอีเมล · ' }}ไม่มีงานค้าง = ไม่ส่ง
+        </p>
+        <div>
+          <Button label="ส่งอีเมลทดสอบ" icon="pi pi-send" severity="secondary" outlined :loading="testing" @click="testEmail" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card fd-section">
+      <h2 class="fd-h"><i class="pi pi-volume-up" /> เสียงเตือน</h2>
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="flex items-center gap-3 flex-1 min-w-[14rem]">
+          <ToggleSwitch v-model="sound" />
+          <span>เสียงตอนป๊อปอัปงานด่วนเด้ง</span>
+        </label>
+        <Button label="ลองฟัง" icon="pi pi-play" severity="secondary" text @click="playAlert()" />
+      </div>
     </div>
 
     <div class="card fd-section">
@@ -241,6 +329,27 @@ const providerLabel: Record<string, string> = { GOOGLE: 'Google', LINE: 'LINE', 
   margin-bottom: 0.75rem;
   border-radius: 0.75rem;
   background: color-mix(in srgb, var(--p-primary-500) 12%, transparent);
+}
+
+.fd-hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.4rem;
+}
+.fd-hour {
+  min-height: 2.75rem;
+  border-radius: 0.7rem;
+  border: 2px solid var(--surface-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &.is-on {
+    border-color: var(--p-primary-color);
+    background: color-mix(in srgb, var(--p-primary-500) 16%, transparent);
+    font-weight: 600;
+  }
 }
 
 .fd-theme-grid {

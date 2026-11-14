@@ -5,6 +5,7 @@ import type {
   AdminUserRow,
   AttentionItem,
   AuthResult,
+  CalendarData,
   CheckInput,
   Contact,
   ContactType,
@@ -24,7 +25,11 @@ import type {
   Paged,
   Plan,
   PlanInput,
+  ReminderRule,
   Role,
+  RuleHistoryItem,
+  RuleInput,
+  TodayData,
   ShopInfo,
   ShopSettings,
   Slip,
@@ -53,7 +58,7 @@ export interface ApiClient {
     register(input: { email: string; password: string; name?: string }): Promise<AuthResult>
     logout(refreshToken: string | null): Promise<void>
     me(): Promise<Me>
-    updateProfile(input: { name?: string | null; notifyEmail?: string | null; weightUnit?: WeightUnit }): Promise<Me>
+    updateProfile(input: { name?: string | null; notifyEmail?: string | null; weightUnit?: WeightUnit; emailHours?: number[] }): Promise<Me>
     updatePrefs(patch: Record<string, unknown>): Promise<Record<string, unknown>>
     changePassword(input: { currentPassword?: string; newPassword: string }): Promise<void>
     /** ปุ่มล็อกอินโซเชียลที่ตั้งค่าแล้วฝั่ง backend */
@@ -114,6 +119,26 @@ export interface ApiClient {
   eggAi: {
     status(): Promise<{ enabled: boolean }>
     estimate(input: { imageUrl: string; crabId?: number }): Promise<EggEstimate>
+  }
+
+  // ── แจ้งเตือน (P3) ──
+  reminders: {
+    /** แท็บ "วันนี้" — งานที่เปิดอยู่ทุกระบบ + รอบที่กำลังจะมาใน 3 วัน */
+    today(): Promise<TodayData>
+    /** ปฏิทิน (from/to = "YYYY-MM-DD" ไม่เกิน 2 เดือน) */
+    calendar(q: { from: string; to: string; systemId?: number }): Promise<CalendarData>
+    rules(systemId: number): Promise<ReminderRule[]>
+    createRule(input: RuleInput & { systemId: number; title: string; priority: NonNullable<RuleInput['priority']>; repeat: NonNullable<RuleInput['repeat']> }): Promise<ReminderRule>
+    updateRule(id: number, input: RuleInput): Promise<ReminderRule>
+    removeRule(id: number): Promise<void>
+    history(ruleId: number): Promise<RuleHistoryItem[]>
+    /** กด "เสร็จแล้ว" (doneAt = ทำไปเมื่อไร ถ้าไม่ใช่ตอนนี้) */
+    doneTask(id: number, doneAt?: string): Promise<void>
+    skipTask(id: number): Promise<void>
+    /** ทำก่อนกำหนด (จากรายการเร็วๆ นี้) */
+    doRuleNow(ruleId: number): Promise<void>
+    /** ส่งอีเมลทดสอบไปที่อีเมลรับแจ้งเตือน */
+    testEmail(): Promise<{ sentTo: string; tasks: number }>
   }
 
   admin: {

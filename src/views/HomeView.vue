@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useToast } from 'primevue/usetoast'
+import { errorMessage } from '@/api'
+import type { ReminderTask } from '@/api/types'
 import AttentionMark from '@/components/AttentionMark.vue'
+import TaskCard from '@/components/reminders/TaskCard.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
+import { useFarmStore } from '@/stores/farm'
+import { useRemindersStore } from '@/stores/reminders'
 import { fmtDayLong } from '@/lib/date'
 
 // ════════════════════════════════════════════════════════════════════
@@ -12,6 +19,25 @@ import { fmtDayLong } from '@/lib/date'
 
 const auth = useAuthStore()
 const attention = useAttentionStore()
+const reminders = useRemindersStore()
+const farm = useFarmStore()
+const router = useRouter()
+const toast = useToast()
+
+// ── งานวันนี้ (P3) — โชว์ 3 งานแรก (ด่วนก่อน) ──
+const topTasks = computed(() => reminders.tasks.filter((t) => t.isDue).slice(0, 3))
+async function onDone(t: ReminderTask) {
+  try {
+    await reminders.done(t)
+    toast.add({ severity: 'success', summary: `✓ ${t.title}`, life: 2500 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  }
+}
+function onAction(t: ReminderTask, to: string) {
+  if (t.systemId && farm.current?.id !== t.systemId) farm.select(t.systemId)
+  router.push(t.kind === 'LOT_COST' && t.refId ? `${to}&lot=${t.refId}` : to)
+}
 
 const hour = new Date().getHours()
 const greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
@@ -55,6 +81,21 @@ const tiles = [
         <h1 class="page-title">{{ greet }} {{ auth.displayName }} 👋</h1>
         <p class="page-sub">{{ fmtDayLong(new Date()) }}</p>
       </div>
+    </div>
+
+    <!-- งานวันนี้ -->
+    <div v-if="reminders.loaded && farm.systems.length" class="card">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 class="text-xl font-semibold m-0">งานตอนนี้</h2>
+        <router-link to="/reminders" class="fd-more">
+          {{ reminders.dueCount > topTasks.length ? `ดูทั้งหมด (${reminders.dueCount})` : 'ดูแจ้งเตือน' }}
+          <i class="pi pi-angle-right" />
+        </router-link>
+      </div>
+      <div v-if="topTasks.length" class="flex flex-col gap-3">
+        <TaskCard v-for="t in topTasks" :key="t.id" :task="t" compact :show-system="farm.systems.length > 1" @done="onDone" @action="onAction" />
+      </div>
+      <div v-else class="fd-all-clear"><span class="text-2xl">✅</span> ไม่มีงานค้าง</div>
     </div>
 
     <div v-if="attention.loaded && doneCount < steps.length" class="card">
@@ -131,6 +172,21 @@ const tiles = [
     background: var(--p-primary-color);
     color: var(--p-primary-contrast-color);
   }
+}
+
+.fd-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--p-primary-color);
+  font-size: 1.05rem;
+}
+.fd-all-clear {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.1rem;
+  color: var(--text-color-secondary);
 }
 
 .fd-tiles {

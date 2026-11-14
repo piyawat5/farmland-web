@@ -5,6 +5,7 @@ import { isDemo } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
 import { useFarmStore } from '@/stores/farm'
+import { useRemindersStore } from '@/stores/reminders'
 import SystemSwitcher from '@/components/farm/SystemSwitcher.vue'
 import { useAppTheme } from '@/lib/theme'
 import { THEME_FAMILIES } from '@/theme/families'
@@ -16,6 +17,7 @@ const attention = useAttentionStore()
 const router = useRouter()
 const theme = useAppTheme()
 const farm = useFarmStore()
+const reminders = useRemindersStore()
 
 const profileAttention = computed(() => attention.forMenu('profile').length > 0)
 const initial = computed(() => (auth.displayName || '?').trim().charAt(0).toUpperCase())
@@ -33,6 +35,7 @@ async function logout() {
   await auth.logout()
   attention.clear()
   farm.clear()
+  reminders.clear()
   router.replace('/login')
 }
 </script>
@@ -52,9 +55,21 @@ async function logout() {
 
     <div class="layout-topbar-actions items-center">
       <SystemSwitcher />
+      <!-- กระดิ่ง: งานที่ถึงเวลาแล้ว (แดง = มีงานด่วน) -->
+      <button
+        v-if="auth.canUseApp"
+        type="button"
+        class="layout-topbar-action fd-on-bar fd-bell"
+        :aria-label="reminders.dueCount ? `แจ้งเตือน ${reminders.dueCount} เรื่อง` : 'แจ้งเตือน'"
+        @click="router.push({ name: 'reminders' })"
+      >
+        <i class="pi pi-bell" />
+        <!-- ⚠️ ห้ามใช้ <span>: Sakai ซ่อน span ในปุ่มแถบบน (.layout-topbar-action span { display: none }) -->
+        <b v-if="reminders.dueCount" class="fd-bell-badge" :class="{ 'is-urgent': reminders.urgent.length }">{{ reminders.dueCount }}</b>
+      </button>
       <button
         type="button"
-        class="layout-topbar-action fd-on-bar"
+        class="layout-topbar-action fd-on-bar fd-theme-toggle"
         :aria-label="theme.isDark.value ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'"
         @click="theme.toggleMode()"
       >
@@ -120,6 +135,34 @@ async function logout() {
 @media (max-width: 576px) {
   .fd-brand-text {
     display: none;
+  }
+  /* มือถือ: ที่น้อย → ธีมมืด/สว่างอยู่ในเมนูบัญชีแล้ว เหลือกระดิ่งไว้ */
+  .fd-theme-toggle {
+    display: none !important;
+  }
+}
+.fd-bell {
+  position: relative;
+}
+.fd-bell-badge {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.05rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #1f1300;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--fd-bar);
+
+  &.is-urgent {
+    background: #ef4444;
+    color: #fff;
   }
 }
 /* มือถือ: ชื่อระบบต้องอยู่บรรทัดเดียว */

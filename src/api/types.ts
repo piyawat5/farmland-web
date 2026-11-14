@@ -29,6 +29,8 @@ export interface Me {
   avatarUrl: string | null
   notifyEmail: string | null
   weightUnit: WeightUnit
+  /** ชั่วโมงที่ส่งอีเมลสรุปงานค้าง เช่น [8, 12, 16, 20] */
+  emailHours: number[]
   hasPassword: boolean
   emailIsPlaceholder: boolean
   uiPrefs: Record<string, unknown> | null
@@ -224,6 +226,8 @@ export interface GridCrab {
 
 export interface SystemGrid {
   system: Omit<CrabSystem, 'aliveCrabs'>
+  /** รอบเช็คเนื้อ/ไข่ (วัน) จากแจ้งเตือน "เช็คเนื้อ/ไข่ปู" — null = ปิดเรื่องนี้ (ไม่ขึ้น ⚠ ถึงรอบ) */
+  checkEveryDays: number | null
   boxes: CrabBox[]
   crabs: GridCrab[]
 }
@@ -347,4 +351,115 @@ export interface EggEstimate {
   referenceCount: number
   previousPct: number | null
   model: string
+}
+
+// ── แจ้งเตือน (P3) ──────────────────────────────────────────────────
+
+export type Priority = 'HIGH' | 'MEDIUM' | 'LOW'
+export type ReminderKind = 'WATER_TEST' | 'FEEDING' | 'CRAB_CHECK' | 'MICROBES' | 'FRESHWATER' | 'FILTER' | 'CUSTOM' | 'LOT_COST'
+export type RepeatType = 'EVERY_DAYS' | 'WEEKDAYS' | 'ONCE' | 'FEEDING_PLAN'
+export type TaskStatus = 'OPEN' | 'DONE' | 'SKIPPED'
+
+/** งาน 1 รอบ */
+export interface ReminderTask {
+  id: number
+  kind: ReminderKind
+  title: string
+  icon: string
+  priority: Priority
+  dueAt: string
+  status: TaskStatus
+  doneAt: string | null
+  /** USER = กดเอง · AUTO = ระบบปิดให้ (บันทึกจริงแล้ว) */
+  closedBy: 'USER' | 'AUTO' | null
+  systemId: number | null
+  systemName: string | null
+  ruleId: number | null
+  /** id ล็อตของงาน "ใส่ราคาล็อต" */
+  refId: number | null
+  /** ถึงเวลาแล้ว (false = งานของวันนี้ที่ยังไม่ถึงเวลา) */
+  isDue: boolean
+  /** เลยมากี่วัน (0 = วันนี้) */
+  overdueDays: number
+  /** กด "เสร็จแล้ว" เองได้ (ใส่ราคาล็อตต้องไปใส่ราคาจริง) */
+  canComplete: boolean
+  /** เช็คปู: จำนวนปูที่ถึงรอบ */
+  count: number | null
+}
+
+/** รอบที่กำลังจะมา (ยังไม่เป็นงาน) */
+export interface UpcomingItem {
+  ruleId: number
+  kind: ReminderKind
+  title: string
+  icon: string
+  priority: Priority
+  dueAt: string
+  systemId: number
+  systemName: string
+}
+
+export interface TodayData {
+  now: string
+  tasks: ReminderTask[]
+  upcoming: UpcomingItem[]
+}
+
+export interface ReminderRule {
+  id: number
+  systemId: number
+  kind: ReminderKind
+  /** เรื่องเริ่มต้น 6 เรื่อง (ลบ/แก้ชื่อไม่ได้) */
+  defaultKey: ReminderKind | null
+  locked: boolean
+  title: string
+  icon: string
+  priority: Priority
+  repeat: RepeatType
+  everyDays: number | null
+  /** 0 = อาทิตย์ */
+  weekdays: number[]
+  timeOfDay: string
+  active: boolean
+  nextDueAt: string | null
+  lastDoneAt: string | null
+  createdAt: string
+}
+
+export interface RuleInput {
+  title?: string
+  icon?: string | null
+  priority?: Priority
+  repeat?: Exclude<RepeatType, 'FEEDING_PLAN'>
+  everyDays?: number | null
+  weekdays?: number[]
+  timeOfDay?: string
+  active?: boolean
+  /** "YYYY-MM-DD" — วันเริ่ม (ครั้งเดียว = วันที่เตือน) */
+  startDate?: string | null
+}
+
+export interface RuleHistoryItem {
+  id: number
+  status: TaskStatus
+  dueAt: string
+  doneAt: string | null
+  closedBy: 'USER' | 'AUTO' | null
+  /** ช้ากี่วัน (0 = ตรงเวลา) */
+  lateDays: number
+}
+
+export interface PlannedItem {
+  ruleId: number
+  kind: ReminderKind
+  title: string
+  icon: string
+  priority: Priority
+  dueAt: string
+  systemId: number
+}
+
+export interface CalendarData {
+  tasks: ReminderTask[]
+  planned: PlannedItem[]
 }

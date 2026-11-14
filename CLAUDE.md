@@ -10,7 +10,7 @@
 - ของ v1 ที่ยกมาใช้ต่อได้ (ไม่ผูก Vuetify): `src/lib/village/*`, `lib/receipt.ts`, `lib/imageShare.ts`, `lib/imageMontage.ts`, `lib/realtime.ts`, `lib/token.ts`, interceptor ใน `lib/api.ts`, ไอคอนขวดใน `plugins/waterBottleIcons.ts`
 - ข้อความ UI ภาษาไทย ตัวหนังสือน้อย ปุ่มใหญ่ (≥44px) พื้นทึบ ไม่มีแอนิเมชันหนัก (ห้าม `backdrop-filter`)
 
-## โครงสร้าง v2 (P1)
+## โครงสร้าง v2 (P1–P3)
 ```
 src/
   api/contract.ts      — interface ApiClient (หน้าเว็บเรียกผ่านตัวนี้เท่านั้น) — เพิ่มฟีเจอร์ = เพิ่มที่นี่ก่อน
@@ -29,7 +29,7 @@ src/
 
   # P2 ฟาร์ม
   api/mock/farm.ts     — ฟาร์มตัวอย่างของ demo + กติกาเดียวกับ backend (แบ่งต้นทุน/ค่าล่าสุด/ย่อผัง) — แก้ BE แล้วต้องแก้ตรงนี้ด้วย
-  lib/farm.ts          — ชนิดปู/เพศ/เกรด · รหัสกล่อง · boxLabel (หน้า/หลัง) · daysInFarm (นับจากวันรับล็อต) · isCheckDue (21 วัน → P3 อ่านจากกฎ) · สีเคเบิ้ลไทล์
+  lib/farm.ts          — ชนิดปู/เพศ/เกรด · รหัสกล่อง · boxLabel (หน้า/หลัง) · daysInFarm (นับจากวันรับล็อต) · isCheckDue (รอบจาก grid.checkEveryDays) · สีเคเบิ้ลไทล์
   lib/checkDraft.ts    — ร่างการเช็ค 1 รอบ + checkProblem (มีรูปต้องมี %) — ใช้ร่วม เช็ควันนี้ / แก้รอบนี้ / รับปูเข้า
   lib/photoViewer.ts + components/PhotoViewer.vue — ตัวดูรูปกลาง (mount ใน App.vue) openPhotos(items, index)
   lib/image.ts         — ย่อรูปก่อนอัป (1600px JPEG) · lib/eggAi.ts — สถานะ AI (cache)
@@ -37,10 +37,26 @@ src/
   components/farm/     — CrabGrid (ผังกล่อง 1 ด้าน · compact สำหรับรับปู) · CrabDialog (ป๊อปอัปปู) · CheckFields (ช่องเช็ค + AI)
                          · CrabQuickForm · IntakeDialog (รับปูเข้า 3 ขั้น) · AddCrabDialog · LotsDialog · SystemDialog + LayoutIcon
                          · SystemSwitcher (แถบบน) · WeightInput (สลับ ขีด/กรัม ในช่อง) · PhotoPicker
+
+  # P3 แจ้งเตือน
+  api/mock/reminders.ts — แจ้งเตือนของ demo (กติกาเดียวกับ backend services/reminders/*) · มีงานด่วนเลยกำหนด → ผู้ชมเห็นป๊อปอัปทันที
+                          อ่านข้อมูลฟาร์มผ่าน farmDb/lastOf ของ mock/farm.ts · ส่งรอบเช็คปูให้ผังกล่องผ่าน setCheckDaysProvider (กัน import วน)
+  lib/schedule.ts      — คำนวณรอบ (สำเนา backend services/reminders/schedule.ts — แก้คู่กัน) · ymd/parseYmd ของวันไทย
+  lib/reminders.ts     — ความสำคัญ/ชิปวัน-เวลา/แบบสำเร็จรูป · repeatLabel · dueLabel · kindAction (ปุ่ม "ทำเลย" ไปหน้าไหน)
+  lib/sound.ts         — เสียงติ๊ด 2 จังหวะ (Web Audio ไม่ต้องมีไฟล์) · ปลดล็อกตอนแตะจอครั้งแรก · ปิดได้ที่ uiPrefs.sound
+  stores/reminders.ts  — งานวันนี้ + ป๊อปอัปด่วน (เช็คตอนเปลี่ยนหน้า + ทุก 1 นาที · เด้งซ้ำเมื่อครบ 1 ชม. · จำเวลาใน localStorage)
+  views/RemindersView.vue — 3 แท็บ วันนี้ (รวมทุกระบบ) / ปฏิทิน / ตั้งค่าเตือน (ระบบที่เลือกบนแถบบน)
+  components/reminders/ — TaskCard (การ์ดงาน ปุ่มใหญ่ปุ่มเดียว) · RuleSheet (ตั้งค่า 1 เรื่อง ชิปล้วน + ประวัติจุดสี)
+                          · ReminderCalendar (เขียนเอง ไม่ใช้ FullCalendar) · UrgentPopup (mount ใน AppLayout · ปิดถาวรไม่ได้)
 ```
 - ⚠️ **กล่องข้อความ ⚠ ต้องแทรกใต้ปุ่ม ไม่ลอยทับ** — ตอนทดสอบเคยลอยทับปุ่มสลับด้านหน้า/หลังจนกดไม่ได้
 - ⚠️ **overlay ซ้อน Dialog ต้องดัก Esc ที่ `window` capture phase แล้ว `stopPropagation`** — Dialog ของ PrimeVue ดัก Esc ที่ document ก่อน (เคยกด Esc ปิดรูปแล้วป๊อปอัปปูปิดตาม)
 - ⚠️ ฟอร์มที่มีรูป/AI: ปุ่มบันทึกปิดระหว่างอัปรูป และระหว่าง AI ดูรูป (ถ้าผู้ใช้ยังไม่พิมพ์ % เอง) · AI เติม % เฉพาะตอนผู้ใช้ยังไม่พิมพ์ · `aiPct` เก็บเสมอ (BE ใช้แยกรอบที่คนแก้ค่า AI)
+- ⚠️ **ปุ่มบนแถบบน (`.layout-topbar-action`) ห้ามใส่ `<span>`** — Sakai ซ่อน span ในปุ่มแถบบน (`display:none` ไว้ทำป้ายในเมนูมือถือ) → ตัวเลขบนกระดิ่งใช้ `<b>`
+- ⚠️ **ปุ่มที่แตะแล้วบันทึกทันที (เช่นชิปชั่วโมงส่งอีเมล) ต้องเปลี่ยนค่าบนจอทันทีแล้วบันทึก "ค่าสุดท้าย" ครั้งเดียว** — เจอจริง: บันทึกทุกครั้งที่แตะ แล้วแตะ 2 ปุ่มเร็วๆ ครั้งที่ 2 คิดจากค่าเก่า → ครั้งแรกหาย
+- ป๊อปอัปด่วนไม่มีปุ่มปิด/กากบาท/Esc โดยตั้งใจ (`:closable=false :close-on-escape=false`) — ทางออกมีแค่ "ไปทำเลย" / "เตือนอีกครั้งใน 1 ชม." · ออกจากระบบ = ล้างเวลาที่โชว์ล่าสุด (ล็อกอินใหม่เห็นทันที)
+- งานจากแจ้งเตือนพาไปหน้าอื่นด้วย query: `/crabs?action=lots&lot=<id>` (กางล็อตนั้น) · เปลี่ยนระบบบนแถบบนให้ตรงกับงานก่อน `router.push`
+- `isCheckDue(c, everyDays)` — รอบเช็คมาจาก `grid.checkEveryDays` (แจ้งเตือน "เช็คเนื้อ/ไข่ปู") · null = ปิดอยู่ ไม่ขึ้น ⚠
 - หน้าต่างสร้างระบบมีตัวเดียวใน `AppLayout` เปิดผ่าน `farm.openSystemDialog(edit?)` · หน้าแรก "ทำเลย" ส่ง `/crabs?action=system|intake|lots`
 - router: `meta.public` / (ไม่มี = ล็อกอินพอ) / `meta.needsAccess` / `meta.admin` — เมนูที่ยังไม่ทำชี้ไป `ComingSoonView` (ฟังก์ชัน `soon()` ใน router) แทนที่ทีละเฟส
 - สั่งงาน: `npm run dev` (ตัวจริง ต่อ backend :3000) · `npm run dev:demo` · `npm run build` · `npm run build:demo` (→ `dist-demo/`)

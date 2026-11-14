@@ -69,7 +69,7 @@ export const useAuthStore = defineStore('auth', () => {
     me.value = null
   }
 
-  async function updateProfile(input: { name?: string | null; notifyEmail?: string | null; weightUnit?: WeightUnit }) {
+  async function updateProfile(input: { name?: string | null; notifyEmail?: string | null; weightUnit?: WeightUnit; emailHours?: number[] }) {
     me.value = await api.auth.updateProfile(input)
   }
 

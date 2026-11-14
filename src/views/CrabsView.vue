@@ -43,7 +43,11 @@ onMounted(async () => {
   const action = route.query.action
   if (action === 'system') farm.openSystemDialog()
   else if (action === 'intake' && farm.current) intakeOpen.value = true
-  else if (action === 'lots' && farm.current) lotsOpen.value = true
+  else if (action === 'lots' && farm.current) {
+    // มาจากงานแจ้งเตือน "ใส่ราคาล็อต" → กางล็อตนั้นให้เลย
+    focusLotId.value = route.query.lot ? Number(route.query.lot) : null
+    lotsOpen.value = true
+  }
   if (action) router.replace({ query: {} })
 })
 
@@ -61,7 +65,7 @@ const summary = computed(() => {
   return {
     total: crabs.length,
     byType: CRAB_TYPES.map((t) => ({ ...t, n: crabs.filter((c) => c.type === t.value).length })).filter((t) => t.n),
-    due: crabs.filter(isCheckDue).length,
+    due: crabs.filter((c) => isCheckDue(c, grid.value?.checkEveryDays ?? null)).length,
     weight: crabs.reduce((s, c) => s + (c.lastWeightG ?? 0), 0),
   }
 })
@@ -135,7 +139,7 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
         <span class="text-sm text-muted-color">ดูกล่องแบบที่ยืนมองอยู่ด้าน{{ side === 'FRONT' ? 'หน้า' : 'หลัง' }}</span>
       </div>
       <div v-if="farm.gridLoading && !grid" class="flex justify-center py-8"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
-      <CrabGrid v-else-if="grid" :layout="grid.system.layout" :boxes="sideBoxes" :crabs="grid.crabs" @pick="onPick" />
+      <CrabGrid v-else-if="grid" :layout="grid.system.layout" :boxes="sideBoxes" :crabs="grid.crabs" :check-days="grid.checkEveryDays" @pick="onPick" />
 
       <div class="fd-legend">
         <span v-for="t in CRAB_TYPES" :key="t.value"><i :style="{ background: t.color }" />{{ t.label }}</span>

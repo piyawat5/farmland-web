@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
 import { useAdminStore } from '@/stores/admin'
+import { useRemindersStore } from '@/stores/reminders'
 
 // ════════════════════════════════════════════════════════════════════
 //  ชั้นสิทธิ์ของหน้า (ตรงกับ backend):
@@ -49,7 +50,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'crabs', name: 'crabs', component: () => import('@/views/CrabsView.vue'), meta: { needsAccess: true, title: 'กล่องปู' } },
       soon('water', 'water', 'น้ำ', 'P5', 'pi-wave-pulse'),
       soon('feed', 'feed', 'อาหารปู', 'P4', 'pi-shopping-bag'),
-      soon('reminders', 'reminders', 'แจ้งเตือน', 'P3', 'pi-bell'),
+      { path: 'reminders', name: 'reminders', component: () => import('@/views/RemindersView.vue'), meta: { needsAccess: true, title: 'แจ้งเตือน' } },
       soon('ledger', 'ledger', 'บัญชี', 'P6', 'pi-wallet'),
       soon('history', 'history', 'ประวัติปู', 'P7', 'pi-history'),
       soon('village', 'village', 'หมู่บ้านฟาร์ม', 'P9', 'pi-map'),
@@ -95,6 +96,8 @@ router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · ระบบจัดการปู` : 'ระบบจัดการปู'
   if (!auth.isLoggedIn || !auth.canUseApp) return
   useAttentionStore().load()
+  // ป๊อปอัปงานด่วน: เช็คทุกครั้งที่เปลี่ยนหน้า (เด้งซ้ำเมื่อครบ 1 ชม.)
+  void useRemindersStore().onNavigate()
   if (auth.isAdmin) useAdminStore().refreshCounts()
 })
 

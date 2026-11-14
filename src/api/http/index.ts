@@ -88,6 +88,26 @@ export const httpApi: ApiClient = {
     estimate: (input) => post('/egg-ai/estimate', input),
   },
 
+  reminders: {
+    today: () => get('/reminders/today'),
+    calendar: (q) => get('/reminders/calendar', q),
+    rules: (systemId) => get('/reminders/rules', { systemId }),
+    createRule: (input) => post('/reminders/rules', input),
+    updateRule: (id, input) => patch(`/reminders/rules/${id}`, input),
+    removeRule: (id) => del(`/reminders/rules/${id}`),
+    history: (ruleId) => get(`/reminders/rules/${ruleId}/history`),
+    doneTask: async (id, doneAt) => {
+      await post(`/reminders/tasks/${id}/done`, doneAt ? { doneAt } : {})
+    },
+    skipTask: async (id) => {
+      await post(`/reminders/tasks/${id}/skip`)
+    },
+    doRuleNow: async (ruleId) => {
+      await post(`/reminders/rules/${ruleId}/done`)
+    },
+    testEmail: () => post('/reminders/test-email'),
+  },
+
   admin: {
     overview: () => get('/admin/overview'),
     users: (q) => get('/admin/users', q),

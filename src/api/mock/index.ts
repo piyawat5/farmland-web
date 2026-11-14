@@ -1,6 +1,7 @@
 import { ApiError, type ApiClient } from '../contract'
 import type { AttentionItem, Me, Plan, ShopInfo } from '../types'
 import { farmAttention, mockFarm } from './farm'
+import { mockReminders, reminderAttention } from './reminders'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo — ข้อมูลฟาร์มตัวอย่างในหน่วยความจำ (ไม่มี backend · รีเฟรชแล้วกลับเป็นค่าตั้งต้น)
@@ -36,6 +37,7 @@ const me: Me = {
   avatarUrl: null,
   notifyEmail: null,
   weightUnit: 'KHIT',
+  emailHours: [8, 12, 16, 20],
   hasPassword: true,
   emailIsPlaceholder: false,
   uiPrefs: {},
@@ -60,7 +62,7 @@ const noAdmin = async (): Promise<never> => {
 }
 
 function attention(): AttentionItem[] {
-  const items: AttentionItem[] = farmAttention()
+  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention()]
   if (!me.notifyEmail) {
     items.push({
       key: 'notify_email_missing',
@@ -97,6 +99,7 @@ export const mockApi: ApiClient = {
       if (input.name !== undefined) me.name = input.name || null
       if (input.notifyEmail !== undefined) me.notifyEmail = input.notifyEmail || null
       if (input.weightUnit) me.weightUnit = input.weightUnit
+      if (input.emailHours) me.emailHours = [...new Set(input.emailHours)].sort((a, b) => a - b)
       return structuredClone(me)
     },
     updatePrefs: async (p) => {
@@ -132,6 +135,8 @@ export const mockApi: ApiClient = {
   },
 
   ...mockFarm,
+
+  reminders: mockReminders,
 
   admin: {
     overview: noAdmin,

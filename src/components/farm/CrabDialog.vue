@@ -64,7 +64,13 @@ const place = computed(() => (crab.value?.box ? boxLabel(crab.value.system.layou
 const who = computed(() => (crab.value && crab.value.name !== place.value ? `กล่อง ${place.value} · ${crab.value.name}` : `กล่อง ${place.value}`))
 const label = computed(() => (crab.value ? pctLabel(crab.value.type) : null))
 const due = computed(() =>
-  crab.value ? isCheckDue({ lastCheckedAt: crab.value.lastCheckedAt, lot: { receivedAt: crab.value.lot.receivedAt } }) : false,
+  crab.value
+    ? isCheckDue(
+        { lastCheckedAt: crab.value.lastCheckedAt, lot: { receivedAt: crab.value.lot.receivedAt } },
+        // รอบเช็คจากแจ้งเตือนของระบบนี้ (ผังที่เปิดอยู่) — ไม่ใช่ระบบเดียวกันใช้ค่าเริ่มต้น
+        farm.grid?.system.id === crab.value.systemId ? farm.grid.checkEveryDays : undefined,
+      )
+    : false,
 )
 
 function photoItem(c: CrabCheck): ViewerPhoto {

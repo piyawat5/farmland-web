@@ -63,6 +63,15 @@ const db = {
 }
 const next = (k: keyof typeof db.seq) => ++db.seq[k]
 
+/** ให้ mock แจ้งเตือนอ่านข้อมูลฟาร์ม (อ่านอย่างเดียว) */
+export const farmDb = db as Readonly<typeof db>
+
+/** รอบเช็คปูของระบบ — mock แจ้งเตือนตั้งค่านี้ (ไม่ import กลับ กัน import วน) */
+let checkDaysOf: (systemId: number) => number | null = () => 21
+export function setCheckDaysProvider(fn: (systemId: number) => number | null) {
+  checkDaysOf = fn
+}
+
 /** รูปส่องไข่จำลอง (SVG) — กระดองเรืองแสง + ก้อนไข่สีส้มใหญ่ตาม % */
 function candlePhoto(pct: number, seed: number): string {
   const r = 18 + (pct / 100) * 52
@@ -175,7 +184,7 @@ function checksOf(crabId: number) {
     .filter((c) => c.crabId === crabId)
     .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt) || b.id - a.id)
 }
-function lastOf(crabId: number) {
+export function lastOf(crabId: number) {
   const cs = checksOf(crabId)
   return {
     lastCheckedAt: cs[0]?.checkedAt ?? null,
@@ -335,7 +344,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
             lot: { id: lot.id, receivedAt: lot.receivedAt, costMissing: lot.totalCost == null },
           }
         })
-      return clone({ system: s, boxes, crabs })
+      return clone({ system: s, checkEveryDays: checkDaysOf(id), boxes, crabs })
     },
   },
 

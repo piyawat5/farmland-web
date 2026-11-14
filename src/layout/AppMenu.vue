@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
 import { useAdminStore } from '@/stores/admin'
+import { useRemindersStore } from '@/stores/reminders'
 import { fmtDayShort } from '@/lib/date'
 import AppMenuItem from './AppMenuItem.vue'
 import { MENU } from './menu'
@@ -10,9 +11,11 @@ import { MENU } from './menu'
 const auth = useAuthStore()
 const attention = useAttentionStore()
 const admin = useAdminStore()
+const reminders = useRemindersStore()
 
 const groups = computed(() => MENU.filter((g) => !g.adminOnly || auth.isAdmin))
-const badgeOf = (key?: 'pendingSlips') => (key === 'pendingSlips' ? admin.pendingSlips : 0)
+const badgeOf = (key?: 'pendingSlips' | 'tasksDue') =>
+  key === 'pendingSlips' ? admin.pendingSlips : key === 'tasksDue' ? reminders.dueCount : 0
 
 // แถบสถานะแพ็กเกจเล็กๆ บนสุดของเมนู — ลูกค้ารู้ตลอดว่าเหลือกี่วัน
 const planLine = computed(() => {

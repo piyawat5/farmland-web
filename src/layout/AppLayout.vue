@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import ThemeDecor from '@/components/ThemeDecor.vue'
 import SubscriptionBanner from '@/components/SubscriptionBanner.vue'
 import SystemDialog from '@/components/farm/SystemDialog.vue'
+import UrgentPopup from '@/components/reminders/UrgentPopup.vue'
+import { useRemindersStore } from '@/stores/reminders'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import { useLayout } from './composables/layout'
@@ -14,10 +16,16 @@ const { layoutConfig, layoutState, isSidebarActive, resetMenu } = useLayout()
 const farm = useFarmStore()
 const auth = useAuthStore()
 
+const reminders = useRemindersStore()
+
 // ตัวเลือกระบบปูบนแถบบนต้องมีข้อมูลทุกหน้า (ไม่ใช่แค่หน้ากล่องปู)
+// งานแจ้งเตือน: โหลด + เช็คป๊อปอัปด่วนทุก 1 นาที ตลอดที่เปิดแอป
 onMounted(() => {
-  if (auth.canUseApp) farm.ensureLoaded().catch(() => undefined)
+  if (!auth.canUseApp) return
+  farm.ensureLoaded().catch(() => undefined)
+  reminders.start()
 })
+onBeforeUnmount(() => reminders.stop())
 const systemDialogOpen = computed({
   get: () => farm.systemDialog.open,
   set: (v: boolean) => (farm.systemDialog = { ...farm.systemDialog, open: v }),
@@ -61,6 +69,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutsideClick))
     <div class="layout-mask animate-fadein" />
   </div>
   <SystemDialog v-model:visible="systemDialogOpen" :edit="farm.systemDialog.edit" />
+  <UrgentPopup />
 </template>
 
 <style scoped>

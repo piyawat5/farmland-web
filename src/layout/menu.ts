@@ -9,8 +9,8 @@ export interface MenuItem {
   icon: string
   to: string
   name: string
-  /** ตัวเลขแดงข้างเมนู (เช่นสลิปรอตรวจ) — คำนวณใน AppMenu */
-  badgeKey?: 'pendingSlips'
+  /** ตัวเลขแดงข้างเมนู (สลิปรอตรวจ / งานที่ถึงเวลา) — คำนวณใน AppMenu */
+  badgeKey?: 'pendingSlips' | 'tasksDue'
 }
 
 export interface MenuGroup {
@@ -27,7 +27,7 @@ export const MENU: MenuGroup[] = [
       { label: 'กล่องปู', icon: 'pi pi-fw pi-th-large', to: '/crabs', name: 'crabs' },
       { label: 'น้ำ', icon: 'pi pi-fw pi-wave-pulse', to: '/water', name: 'water' },
       { label: 'อาหารปู', icon: 'pi pi-fw pi-shopping-bag', to: '/feed', name: 'feed' },
-      { label: 'แจ้งเตือน', icon: 'pi pi-fw pi-bell', to: '/reminders', name: 'reminders' },
+      { label: 'แจ้งเตือน', icon: 'pi pi-fw pi-bell', to: '/reminders', name: 'reminders', badgeKey: 'tasksDue' },
     ],
   },
   {

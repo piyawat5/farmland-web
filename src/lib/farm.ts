@@ -58,7 +58,7 @@ export function boxLabel(layout: SystemLayout, side: BoxSide, code: string): str
   return `${side === 'FRONT' ? 'หน้า' : 'หลัง'} ${code}`
 }
 
-/** เช็คเนื้อ/ไข่ทุกกี่วัน — P3 จะอ่านจากกฎแจ้งเตือน "เช็คเนื้อ/ไข่ปู" แทนค่าคงที่นี้ */
+/** รอบเช็คเนื้อ/ไข่ค่าเริ่มต้น — ของจริงอ่านจากแจ้งเตือน "เช็คเนื้อ/ไข่ปู" (SystemGrid.checkEveryDays) */
 export const CHECK_DUE_DAYS = 21
 
 /** อยู่ในฟาร์มมากี่วัน (นับจากวันรับเข้าล็อต — ข้อ 4.6.12) */
@@ -66,10 +66,14 @@ export function daysInFarm(receivedAt: DateLike): number {
   return Math.max(0, -(dayOffset(receivedAt) ?? 0))
 }
 
-/** ถึงรอบเช็คหรือยัง (นับจากเช็คล่าสุด ไม่เคยเช็ค = นับจากวันรับเข้า) */
-export function isCheckDue(c: { lastCheckedAt: string | null; lot: { receivedAt: string } }): boolean {
+/**
+ * ถึงรอบเช็คหรือยัง (นับจากเช็คล่าสุด ไม่เคยเช็ค = นับจากวันรับเข้า)
+ * everyDays = รอบจากแจ้งเตือน "เช็คเนื้อ/ไข่ปู" · null = ผู้ใช้ปิดเรื่องนี้ไว้ → ไม่ขึ้น ⚠
+ */
+export function isCheckDue(c: { lastCheckedAt: string | null; lot: { receivedAt: string } }, everyDays: number | null = CHECK_DUE_DAYS): boolean {
+  if (everyDays == null) return false
   const since = -(dayOffset(c.lastCheckedAt ?? c.lot.receivedAt) ?? 0)
-  return since >= CHECK_DUE_DAYS
+  return since >= everyDays
 }
 
 /** สีเคเบิ้ลไทล์ (แยกปูหลายตัวในกล่องเดียว) */

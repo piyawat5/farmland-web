@@ -17,6 +17,8 @@ const props = defineProps<{
   boxes: CrabBox[]
   crabs: GridCrab[]
   compact?: boolean
+  /** รอบเช็คปู (วัน) — null/ไม่ส่ง = ไม่วาด ⚠ ถึงรอบ */
+  checkDays?: number | null
   selectedBoxId?: number | null
   /** กล่องที่เพิ่งรับปูเข้าในรอบนี้ (ติ๊กถูก) */
   markedBoxIds?: Set<number>
@@ -49,7 +51,7 @@ const grid = computed<(Cell | null)[][]>(() =>
       const box = byPos.value.get(`${r}:${c}`)
       if (!box) return null
       const crabs = crabsByBox.value.get(box.id) ?? []
-      return { box, crabs, first: crabs[0] ?? null, due: crabs.some(isCheckDue) }
+      return { box, crabs, first: crabs[0] ?? null, due: crabs.some((c) => isCheckDue(c, props.checkDays ?? null)) }
     }),
   ),
 )
