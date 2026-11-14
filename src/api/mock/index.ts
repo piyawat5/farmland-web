@@ -2,6 +2,7 @@ import { ApiError, type ApiClient } from '../contract'
 import type { AttentionItem, Me, Plan, ShopInfo } from '../types'
 import { farmAttention, mockFarm } from './farm'
 import { mockReminders, reminderAttention } from './reminders'
+import { feedAttention, mockFeed } from './feed'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo — ข้อมูลฟาร์มตัวอย่างในหน่วยความจำ (ไม่มี backend · รีเฟรชแล้วกลับเป็นค่าตั้งต้น)
@@ -62,7 +63,7 @@ const noAdmin = async (): Promise<never> => {
 }
 
 function attention(): AttentionItem[] {
-  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention()]
+  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention(), ...feedAttention()]
   if (!me.notifyEmail) {
     items.push({
       key: 'notify_email_missing',
@@ -137,6 +138,8 @@ export const mockApi: ApiClient = {
   ...mockFarm,
 
   reminders: mockReminders,
+
+  feed: mockFeed,
 
   admin: {
     overview: noAdmin,

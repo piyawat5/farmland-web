@@ -1,0 +1,358 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useToast } from 'primevue/usetoast'
+import { errorMessage } from '@/api'
+import AttentionMark from '@/components/AttentionMark.vue'
+import { fmtDayLong, fmtTime, relDay } from '@/lib/date'
+import { fmtPieces, itemName, type TapMode } from '@/lib/feed'
+import { ymd } from '@/lib/schedule'
+import { useFeedingStore } from '@/stores/feeding'
+
+// ════════════════════════════════════════════════════════════════════
+//  แถบให้อาหารบนหน้ากล่องปู (ข้อ 4.6.8) — ปุ่มหลักทีละปุ่มตามช่วงของรอบ
+//   ยังไม่มีแผน → "ตั้งแผน" · ยังไม่ถึงเวลา → "ครั้งถัดไป..." (+ เริ่มก่อนได้)
+//   ถึงเวลา → "ให้อาหารแล้ว ✓" · ให้แล้ว → แตะกล่องที่ไม่กิน/กินน้อย → "เสร็จแล้ว ✓"
+//   ลืมปิดรอบ → การ์ดถามยืนยันครั้งเดียว (ถูกต้อง / แก้ย้อนหลัง / วันนั้นไม่ได้ให้อาหาร)
+//  ไม่มีปุ่ม "ข้ามรอบ" (ย้ายไปอยู่ในแผน: "วันนี้ไม่ให้อาหาร")
+// ════════════════════════════════════════════════════════════════════
+
+const mode = defineModel<TapMode>('mode', { required: true })
+const props = defineProps<{ pickedCount: number; rows: string[] }>()
+const emit = defineEmits<{ voice: ['feed' | 'collect']; pickRow: [string]; applyFood: [number]; clearPicked: []; editRound: [number] }>()
+
+const feeding = useFeedingStore()
+const router = useRouter()
+const toast = useToast()
+const busy = ref<string | null>(null)
+
+const data = computed(() => feeding.data)
+const items = computed(() => feeding.items)
+const activeItems = computed(() => items.value.filter((i) => i.active))
+const name = (id: number | null | undefined) => itemName(items.value, id)
+
+/** "🐟 ปลา 17 ชิ้น" หรือ "🐟 ปลา 10 · 🐚 หอย 7" */
+const foodLine = computed(() =>
+  feeding.roundFoods.map((f) => `${name(f.itemId)?.emoji ?? ''} ${name(f.itemId)?.name ?? '?'} ${f.qty} ${name(f.itemId)?.unit ?? 'ชิ้น'}`).join(' · '),
+)
+const perCrab = computed(() => {
+  const e = feeding.round?.entries[0]
+  return e ? fmtPieces(e.pieces, name(e.itemId)?.unit) : ''
+})
+
+/** อาหารที่ใช้แทนได้ (มีพอ) ตอนของไม่พอ */
+function substitute(itemId: number, need: number) {
+  return activeItems.value.find((i) => i.id !== itemId && (!i.stockSet || i.qty >= need)) ?? null
+}
+
+async function run(key: string, fn: () => Promise<unknown>, ok?: string) {
+  busy.value = key
+  try {
+    await fn()
+    if (ok) toast.add({ severity: 'success', summary: ok, life: 2500 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  } finally {
+    busy.value = null
+  }
+}
+
+async function onFed() {
+  await run('fed', () => feeding.fed(), 'บันทึกว่าให้อาหารแล้ว — ต่อไปแตะกล่องที่ไม่กิน/กินน้อย')
+  mode.value = 'record'
+}
+async function onClose() {
+  const c = feeding.counts
+  await run('close', () => feeding.close(), `ปิดรอบแล้ว · ไม่กิน ${c.none} · กินน้อย ${c.little}`)
+  mode.value = 'crab'
+}
+async function onStart() {
+  await run('start', () => feeding.start(), 'เริ่มรอบให้อาหารแล้ว')
+}
+async function onSwap(fromItemId: number, toItemId: number) {
+  await run('swap', () => feeding.swapFood(fromItemId, toItemId), `เปลี่ยนเป็น${name(toItemId)?.name}แล้ว`)
+}
+
+/** วันนี้ยังไม่มีรอบ (ไม่ได้ปิดรอบวันนี้ไปแล้ว) → ให้กด "เริ่มให้อาหารวันนี้" ได้เสมอ */
+const canStartToday = computed(() => !feeding.round && data.value?.last?.feedDate !== ymd(new Date()))
+
+const modeOptions = computed(() => [
+  { label: 'บันทึกการกิน', value: 'record' },
+  { label: 'แบ่งอาหาร', value: 'food' },
+  { label: 'ดูปู', value: 'crab' },
+])
+</script>
+
+<template>
+  <div v-if="data" class="flex flex-col gap-3">
+    <!-- ลืมปิดรอบ → ระบบปิดให้ ถามยืนยันครั้งเดียว -->
+    <AttentionMark v-for="(r, i) in data.review" :key="r.id" :k="i === 0 ? 'crabs-feed-review' : `crabs-feed-review-${r.id}`" block>
+      <div class="fd-feed fd-review">
+        <div class="fd-feed-head">
+          <span class="fd-feed-icon" aria-hidden="true">🕗</span>
+          <div class="min-w-0">
+            <div class="fd-feed-title">รอบ{{ fmtDayLong(r.feedDate) }} ระบบปิดให้แล้ว</div>
+            <div class="fd-feed-sub">
+              ลืมกด "เสร็จแล้ว" — ระบบนับว่า<template v-if="r.none || r.little">กินหมด ยกเว้นที่แตะไว้ (ไม่กิน {{ r.none }} · กินน้อย {{ r.little }})</template><template v-else>กินหมดทุกตัว</template>
+            </div>
+          </div>
+        </div>
+        <div class="fd-feed-actions">
+          <Button label="ถูกต้อง" icon="pi pi-check" :loading="busy === `ok${r.id}`" @click="run(`ok${r.id}`, () => feeding.review(r.id, 'ok'), 'ยืนยันแล้ว')" />
+          <Button label="แก้ย้อนหลัง" icon="pi pi-pencil" severity="secondary" outlined @click="emit('editRound', r.id)" />
+          <Button
+            label="วันนั้นไม่ได้ให้อาหาร"
+            severity="secondary"
+            text
+            :loading="busy === `nf${r.id}`"
+            @click="run(`nf${r.id}`, () => feeding.review(r.id, 'not_fed'), 'บันทึกว่าวันนั้นไม่ได้ให้อาหาร (คืนสต็อกแล้ว)')"
+          />
+        </div>
+      </div>
+    </AttentionMark>
+
+    <!-- ยังไม่มีแผน -->
+    <div v-if="!data.plan && !data.round" class="fd-feed is-quiet">
+      <div class="fd-feed-head">
+        <span class="fd-feed-icon" aria-hidden="true">🍤</span>
+        <div class="min-w-0">
+          <div class="fd-feed-title">ยังไม่ได้ตั้งแผนให้อาหาร</div>
+          <div class="fd-feed-sub">ตั้งครั้งเดียว ระบบเตือนให้อาหาร + ตัดสต็อกให้เอง</div>
+        </div>
+      </div>
+      <div class="fd-feed-actions">
+        <Button label="ตั้งแผนให้อาหาร" icon="pi pi-arrow-right" icon-pos="right" @click="router.push('/feed?action=plan')" />
+        <Button label="ให้อาหารวันนี้เลย" severity="secondary" text :loading="busy === 'start'" @click="onStart" />
+      </div>
+    </div>
+
+    <!-- รอบที่เปิดอยู่ -->
+    <div v-else-if="feeding.round" class="fd-feed" :class="feeding.phase === 'feed' ? 'is-feed' : 'is-record'">
+      <div class="fd-feed-head">
+        <span class="fd-feed-icon" aria-hidden="true">{{ feeding.phase === 'feed' ? '🍤' : '📝' }}</span>
+        <div class="min-w-0 flex-1">
+          <template v-if="feeding.phase === 'feed'">
+            <div class="fd-feed-title">ถึงเวลาให้อาหาร<span v-if="relDay(feeding.round.feedDate) !== 'วันนี้'"> ({{ fmtDayLong(feeding.round.feedDate) }})</span></div>
+            <div class="fd-feed-sub">{{ perCrab }}/ตัว · ใช้ {{ foodLine }}</div>
+          </template>
+          <template v-else>
+            <div class="fd-feed-title">บันทึกการกิน</div>
+            <div class="fd-feed-sub">แตะกล่องที่ไม่กิน/กินน้อย (แตะซ้ำ = เปลี่ยน) · ตัวอื่นนับว่ากินหมด</div>
+          </template>
+        </div>
+      </div>
+
+      <!-- ของไม่พอ -->
+      <div v-for="s in data.shortages" :key="s.itemId" class="fd-short">
+        <i class="pi pi-exclamation-triangle" />
+        <span class="flex-1">{{ name(s.itemId)?.name }}มี {{ s.have }} ต้องใช้ {{ s.need }}</span>
+        <Button
+          v-if="substitute(s.itemId, s.need)"
+          :label="`ให้${substitute(s.itemId, s.need)!.name}แทน`"
+          size="small"
+          severity="warn"
+          :loading="busy === 'swap'"
+          @click="onSwap(s.itemId, substitute(s.itemId, s.need)!.id)"
+        />
+      </div>
+
+      <div class="fd-counts" aria-live="polite">
+        <span class="fd-count is-none">ไม่กิน <b>{{ feeding.counts.none }}</b></span>
+        <span class="fd-count is-little">กินน้อย <b>{{ feeding.counts.little }}</b></span>
+        <span class="fd-count">ทั้งหมด {{ feeding.counts.total }} ตัว</span>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <span class="text-sm text-muted-color">แตะกล่องเพื่อ</span>
+        <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" :allow-empty="false" class="fd-mode" />
+      </div>
+
+      <!-- แบ่งอาหารบางกล่อง -->
+      <div v-if="mode === 'food'" class="fd-split">
+        <div class="text-sm">แตะเลือกกล่อง หรือเลือกทั้งแถว แล้วเลือกอาหาร · เลือกอยู่ <b>{{ props.pickedCount }}</b> กล่อง</div>
+        <div class="fd-row-chips">
+          <button v-for="r in rows" :key="r" type="button" class="fd-row-chip" @click="emit('pickRow', r)">ทั้งแถว {{ r }}</button>
+          <button v-if="props.pickedCount" type="button" class="fd-row-chip" @click="emit('clearPicked')">ล้าง</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <Button
+            v-for="it in activeItems"
+            :key="it.id"
+            :label="`ให้${it.name}`"
+            :disabled="!props.pickedCount"
+            severity="secondary"
+            outlined
+            @click="emit('applyFood', it.id)"
+          >
+            <template #icon><span class="mr-1">{{ it.emoji }}</span></template>
+          </Button>
+        </div>
+      </div>
+
+      <div class="fd-feed-actions">
+        <Button
+          :label="feeding.phase === 'feed' ? 'เดินให้อาหารแบบเสียง' : 'เก็บเศษแบบเสียง'"
+          icon="pi pi-volume-up"
+          severity="secondary"
+          outlined
+          @click="emit('voice', feeding.phase === 'feed' ? 'feed' : 'collect')"
+        />
+        <Button v-if="feeding.phase === 'feed'" label="ให้อาหารแล้ว" icon="pi pi-check" class="fd-main-btn" :loading="busy === 'fed'" @click="onFed" />
+        <Button v-else label="เสร็จแล้ว" icon="pi pi-check" class="fd-main-btn" :loading="busy === 'close'" @click="onClose" />
+      </div>
+    </div>
+
+    <!-- ยังไม่ถึงเวลา -->
+    <div v-else-if="data.next" class="fd-feed is-quiet">
+      <div class="fd-feed-head">
+        <span class="fd-feed-icon" aria-hidden="true">🍤</span>
+        <div class="min-w-0 flex-1">
+          <div class="fd-feed-title">ให้อาหารครั้งถัดไป {{ relDay(data.next.date) === 'วันนี้' ? 'วันนี้' : fmtDayLong(data.next.date) }} {{ fmtTime(data.next.dueAt) }}</div>
+          <div class="fd-feed-sub">
+            {{ name(data.next.itemId)?.emoji }} {{ name(data.next.itemId)?.name ?? 'ยังไม่เลือกอาหาร' }} {{ fmtPieces(data.next.pieces, name(data.next.itemId)?.unit) }}/ตัว · ใช้
+            {{ data.next.need }} {{ name(data.next.itemId)?.unit ?? 'ชิ้น' }}
+          </div>
+        </div>
+      </div>
+      <div v-for="s in data.shortages" :key="s.itemId" class="fd-short">
+        <i class="pi pi-exclamation-triangle" />
+        <span class="flex-1">{{ name(s.itemId)?.name }}มี {{ s.have }} ต้องใช้ {{ s.need }} — ซื้อเพิ่มหรือเปลี่ยนอาหารในแผน</span>
+        <Button label="ไปหน้าอาหาร" size="small" severity="warn" @click="router.push('/feed')" />
+      </div>
+      <div class="fd-feed-actions">
+        <Button
+          v-if="canStartToday"
+          :label="relDay(data.next.date) === 'วันนี้' ? 'เริ่มให้อาหารเลย' : 'ให้อาหารวันนี้'"
+          icon="pi pi-play"
+          severity="secondary"
+          :loading="busy === 'start'"
+          @click="onStart"
+        />
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.fd-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-left: 6px solid var(--p-primary-color);
+
+  &.is-quiet {
+    border-left-color: var(--surface-border);
+  }
+  &.is-record {
+    border-left-color: #f59e0b;
+  }
+}
+.fd-review {
+  border-left-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 8%, var(--surface-card));
+}
+.fd-feed-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.fd-feed-icon {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.fd-feed-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.fd-feed-sub {
+  color: var(--text-color-secondary);
+  font-size: 0.95rem;
+}
+.fd-feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  :deep(.p-button) {
+    min-height: 3rem;
+  }
+}
+.fd-main-btn {
+  flex: 1 1 12rem;
+  font-size: 1.1rem;
+}
+.fd-short {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  color: var(--text-color);
+
+  .pi {
+    color: #f59e0b;
+  }
+}
+.fd-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.fd-count {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface-ground, rgba(127, 127, 127, 0.08));
+  font-size: 0.95rem;
+
+  &.is-none b {
+    color: #ef4444;
+  }
+  &.is-little b {
+    color: #f59e0b;
+  }
+}
+.fd-mode {
+  display: flex;
+  :deep(.p-togglebutton) {
+    flex: 1;
+    min-height: 2.75rem;
+    white-space: nowrap;
+  }
+  // มือถือแคบ: "บันทึกการกิน" ต้องอยู่บรรทัดเดียว
+  @media (max-width: 420px) {
+    :deep(.p-togglebutton) {
+      padding-inline: 0.35rem;
+      font-size: 0.92rem;
+    }
+  }
+}
+.fd-split {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--surface-ground, rgba(127, 127, 127, 0.06));
+}
+.fd-row-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.fd-row-chip {
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-card);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+</style>

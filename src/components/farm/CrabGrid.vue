@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CrabBox, GridCrab, SystemLayout } from '@/api/types'
+import type { CrabBox, EatResult, GridCrab, SystemLayout } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { crabTypeOf, daysInFarm, isCheckDue, pctLabel, rowLetter } from '@/lib/farm'
 import { fmtWeight } from '@/lib/format'
+import { resultOf } from '@/lib/feed'
+
+export type FeedMark = { result?: EatResult; food?: string; picked?: boolean }
 
 // ════════════════════════════════════════════════════════════════════
 //  ผังกล่องปู 1 ด้าน (ข้อ 4.6.1–4.6.2, 4.6.9)
@@ -22,6 +25,8 @@ const props = defineProps<{
   selectedBoxId?: number | null
   /** กล่องที่เพิ่งรับปูเข้าในรอบนี้ (ติ๊กถูก) */
   markedBoxIds?: Set<number>
+  /** โหมดให้อาหาร (P4) ต่อกล่อง: ผลการกิน · อาหาร (ตอนแบ่งกล่องคนละอาหาร) · กล่องที่เลือกอยู่ */
+  feedMarks?: Map<number, FeedMark>
 }>()
 const emit = defineEmits<{ pick: [CrabBox] }>()
 
@@ -83,6 +88,8 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
               'is-empty': !cell.first,
               'is-selected': selectedBoxId === cell.box.id,
               'is-marked': markedBoxIds?.has(cell.box.id),
+              'is-picked': feedMarks?.get(cell.box.id)?.picked,
+              [`is-eat-${feedMarks?.get(cell.box.id)?.result?.toLowerCase()}`]: !!feedMarks?.get(cell.box.id)?.result,
             }"
             :style="cell.first ? { '--type': crabTypeOf(cell.first.type).color } : undefined"
             :aria-label="`กล่อง ${cell.box.code}${cell.first ? ` มีปู ${cell.crabs.length} ตัว` : ' ว่าง'}`"
@@ -96,7 +103,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
             </template>
 
             <template v-else-if="cell.first">
-              <i v-if="cell.due" class="pi pi-exclamation-triangle fd-box-due" v-tooltip.top="'ถึงรอบเช็คแล้ว'" />
+              <i v-if="cell.due && !feedMarks" class="pi pi-exclamation-triangle fd-box-due" v-tooltip.top="'ถึงรอบเช็คแล้ว'" />
               <span v-if="cell.first.cableTieColor" class="fd-box-tie" :style="{ background: cell.first.cableTieColor }" />
               <span class="fd-box-weight">{{ cell.first.lastWeightG != null ? fmtWeight(cell.first.lastWeightG, auth.weightUnit) : '–' }}</span>
               <span v-if="pctLabel(cell.first.type) && cell.first.lastPct != null" class="fd-box-pct">
@@ -106,6 +113,13 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
               <span v-else class="fd-box-kind">{{ crabTypeOf(cell.first.type).label }}</span>
               <span class="fd-box-days">{{ daysInFarm(cell.first.lot.receivedAt) }} วัน</span>
               <span v-if="cell.crabs.length > 1" class="fd-box-count">{{ cell.crabs.length }} ตัว</span>
+              <template v-if="feedMarks?.get(cell.box.id)">
+                <span v-if="feedMarks.get(cell.box.id)!.result && feedMarks.get(cell.box.id)!.result !== 'ATE'" class="fd-box-eat">
+                  {{ resultOf(feedMarks.get(cell.box.id)!.result!).label }}
+                </span>
+                <span v-if="feedMarks.get(cell.box.id)!.food" class="fd-box-food" aria-hidden="true">{{ feedMarks.get(cell.box.id)!.food }}</span>
+                <i v-if="feedMarks.get(cell.box.id)!.picked" class="pi pi-check fd-box-pickmark" />
+              </template>
             </template>
 
             <i v-else class="pi pi-plus fd-box-plus" />
@@ -167,6 +181,21 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
     align-items: center;
     justify-content: center;
     background: transparent;
+  }
+
+  // โหมดให้อาหาร (P4)
+  &.is-eat-none {
+    border-color: #ef4444;
+    box-shadow: inset 0 0 0 2px #ef4444;
+  }
+  &.is-eat-little {
+    border-color: #f59e0b;
+    box-shadow: inset 0 0 0 2px #f59e0b;
+  }
+  &.is-picked {
+    outline: 3px solid var(--p-primary-color);
+    outline-offset: 1px;
+    background: color-mix(in srgb, var(--p-primary-500) 14%, var(--surface-card));
   }
 
   &.is-selected {
@@ -310,5 +339,36 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   height: 0.5rem;
   border-radius: 999px;
   background: var(--type, var(--text-color-secondary));
+}
+
+.fd-box-eat {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  background: #ef4444;
+
+  .is-eat-little & {
+    background: #f59e0b;
+    color: #1f1300;
+  }
+}
+.fd-box-food {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.25rem;
+  font-size: 1rem;
+}
+.fd-box-pickmark {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  color: var(--p-primary-color);
+  font-weight: 700;
 }
 </style>

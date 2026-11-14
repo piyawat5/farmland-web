@@ -84,7 +84,11 @@ export function kindAction(kind: ReminderKind): { label: string; to: string } | 
       return { label: 'ไปเช็คปู', to: '/crabs' }
     case 'LOT_COST':
       return { label: 'ใส่ราคา', to: '/crabs?action=lots' }
-    // วัดค่าน้ำ (P5) / ให้อาหาร (P4) จะพาไปหน้าของมันเมื่อหน้านั้นพร้อม
+    case 'FEEDING':
+      return { label: 'ไปให้อาหาร', to: '/crabs?action=feed' }
+    case 'FEED_LOW':
+      return { label: 'ซื้อเพิ่ม', to: '/feed' }
+    // วัดค่าน้ำ (P5) จะพาไปหน้าน้ำเมื่อหน้านั้นพร้อม
     default:
       return null
   }

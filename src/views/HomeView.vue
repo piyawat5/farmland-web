@@ -45,9 +45,13 @@ const greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'ส
 type Step = { key: string; label: string; done: boolean; to?: string; target?: string; soon?: boolean }
 
 const has = (target: string) => attention.byTarget.has(target)
+// ลำดับตามแผน v2 (ข้อ 4): ระบบปู → ค่าน้ำ → แผนให้อาหาร → สต็อกอาหาร → ล็อตแรก → อีเมล (ค่าน้ำมาใน P5)
 const steps = computed<Step[]>(() => [
   { key: 'account', label: 'สมัครและเปิดใช้งาน', done: true },
   { key: 'system', label: 'สร้างระบบปู', done: !has('crabs-add-system'), to: '/crabs?action=system', target: 'crabs-add-system' },
+  { key: 'water', label: 'ตั้งค่าน้ำที่ต้องการ', done: false, soon: true },
+  { key: 'feed', label: 'ตั้งแผนให้อาหาร', done: !has('crabs-add-system') && !has('feed-plan'), to: '/feed?action=plan', target: 'feed-plan' },
+  { key: 'stock', label: 'ใส่จำนวนอาหารที่มี', done: !has('crabs-add-system') && !has('feed-stock'), to: '/feed', target: 'feed-stock' },
   {
     key: 'lot',
     label: 'รับปูล็อตแรก',
@@ -56,11 +60,9 @@ const steps = computed<Step[]>(() => [
     target: 'crabs-intake',
   },
   { key: 'email', label: 'ใส่อีเมลรับแจ้งเตือน', done: !has('profile-notify-email'), to: '/profile', target: 'profile-notify-email' },
-  { key: 'water', label: 'ตั้งค่าน้ำที่ต้องการ', done: false, soon: true },
-  { key: 'feed', label: 'ตั้งแผนให้อาหาร', done: false, soon: true },
 ])
 /** ขั้นถัดไปที่ทำได้ (ปุ่ม "ทำเลย" โชว์เฉพาะขั้นนี้ ไม่ให้ตาลาย) */
-const nextStep = computed(() => steps.value.find((s) => !s.done && !s.soon && (s.key !== 'lot' || !has('crabs-add-system'))))
+const nextStep = computed(() => steps.value.find((s) => !s.done && !s.soon && (s.key === 'system' || s.key === 'email' || !has('crabs-add-system'))))
 const doneCount = computed(() => steps.value.filter((s) => s.done).length)
 const progress = computed(() => Math.round((doneCount.value / steps.value.length) * 100))
 

@@ -49,7 +49,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { needsAccess: true, title: 'บัญชี & การแจ้งเตือน' } },
       { path: 'crabs', name: 'crabs', component: () => import('@/views/CrabsView.vue'), meta: { needsAccess: true, title: 'กล่องปู' } },
       soon('water', 'water', 'น้ำ', 'P5', 'pi-wave-pulse'),
-      soon('feed', 'feed', 'อาหารปู', 'P4', 'pi-shopping-bag'),
+      { path: 'feed', name: 'feed', component: () => import('@/views/FeedView.vue'), meta: { needsAccess: true, title: 'อาหารปู' } },
       { path: 'reminders', name: 'reminders', component: () => import('@/views/RemindersView.vue'), meta: { needsAccess: true, title: 'แจ้งเตือน' } },
       soon('ledger', 'ledger', 'บัญชี', 'P6', 'pi-wallet'),
       soon('history', 'history', 'ประวัติปู', 'P7', 'pi-history'),

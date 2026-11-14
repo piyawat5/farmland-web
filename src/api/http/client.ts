@@ -42,6 +42,14 @@ async function doRefresh(): Promise<string | null> {
   }
 }
 
+/** ขอ access token ใหม่ (ใช้ร่วมกับ WebSocket ตอนโดนปิดด้วย 4401) */
+export async function refreshAccessToken(): Promise<string | null> {
+  refreshing = refreshing ?? doRefresh()
+  const token = await refreshing
+  refreshing = null
+  return token
+}
+
 function toApiError(e: unknown): ApiError {
   if (e instanceof AxiosError) {
     const data = e.response?.data as { error?: string; details?: unknown } | undefined

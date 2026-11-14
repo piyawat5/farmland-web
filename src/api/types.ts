@@ -356,7 +356,7 @@ export interface EggEstimate {
 // ── แจ้งเตือน (P3) ──────────────────────────────────────────────────
 
 export type Priority = 'HIGH' | 'MEDIUM' | 'LOW'
-export type ReminderKind = 'WATER_TEST' | 'FEEDING' | 'CRAB_CHECK' | 'MICROBES' | 'FRESHWATER' | 'FILTER' | 'CUSTOM' | 'LOT_COST'
+export type ReminderKind = 'WATER_TEST' | 'FEEDING' | 'CRAB_CHECK' | 'MICROBES' | 'FRESHWATER' | 'FILTER' | 'CUSTOM' | 'LOT_COST' | 'FEED_LOW'
 export type RepeatType = 'EVERY_DAYS' | 'WEEKDAYS' | 'ONCE' | 'FEEDING_PLAN'
 export type TaskStatus = 'OPEN' | 'DONE' | 'SKIPPED'
 
@@ -462,4 +462,148 @@ export interface PlannedItem {
 export interface CalendarData {
   tasks: ReminderTask[]
   planned: PlannedItem[]
+}
+
+// ── อาหารปู (P4) ──────────────────────────────────────────────────────
+
+export type EatResult = 'ATE' | 'LITTLE' | 'NONE'
+export type FeedPattern = 'SINGLE' | 'ALTERNATE'
+
+export interface FeedForecast {
+  itemId: number
+  /** ใช้ในแผน 30 วันข้างหน้าไหม */
+  used: boolean
+  /** พออีกกี่รอบ */
+  rounds: number
+  /** วันที่จะไม่พอ "YYYY-MM-DD" (null = พอเกิน 30 วัน) */
+  runsOutOn: string | null
+  perRound: number
+  low: boolean
+}
+
+export interface FeedItem {
+  id: number
+  name: string
+  emoji: string | null
+  unit: string
+  qty: number
+  /** เคยใส่จำนวนแล้ว — ยังไม่เคย = ไม่ตัดสต็อก */
+  stockSet: boolean
+  active: boolean
+  sortOrder?: number
+  forecast?: FeedForecast | null
+}
+
+export interface StockMove {
+  id: number
+  kind: 'BUY' | 'USE' | 'ADJUST'
+  qty: number
+  priceTHB: number | null
+  note: string | null
+  at: string
+  round: { feedDate: string; systemName: string } | null
+}
+
+export interface FeedingPlan {
+  id: number
+  systemId?: number
+  active: boolean
+  onDays: number
+  offDays: number
+  anchorDate?: string
+  timeOfDay: string
+  pattern: FeedPattern
+  itemId: number | null
+  altItemId: number | null
+  piecesPerCrab: number
+}
+
+export interface PlanPreviewDay {
+  date: string
+  feed: boolean
+  skip: boolean
+  itemId: number | null
+  override: boolean
+  dueAt: string
+  need: number
+}
+
+export interface PlanData {
+  plan: FeedingPlan | null
+  crabs?: number
+  preview: PlanPreviewDay[]
+}
+
+export interface FeedPlanInput {
+  systemId: number
+  active?: boolean
+  onDays: number
+  offDays: number
+  /** "YYYY-MM-DD" วันแรกที่ให้ */
+  anchorDate?: string
+  timeOfDay: string
+  pattern: FeedPattern
+  itemId: number
+  altItemId?: number | null
+  piecesPerCrab: number
+}
+
+export interface FeedEntry {
+  crabId: number
+  boxId: number | null
+  itemId: number | null
+  pieces: number
+  result: EatResult
+}
+
+export interface FeedCurrent {
+  plan: FeedingPlan | null
+  items: FeedItem[]
+  /** รอบที่เปิดอยู่ */
+  round: { id: number; feedDate: string; dueAt: string; fedAt: string | null; entries: FeedEntry[] } | null
+  /** รอบถัดไปตามแผน (ตอนไม่มีรอบเปิด) */
+  next: { date: string; dueAt: string; itemId: number | null; pieces: number; crabs: number; need: number } | null
+  /** ของไม่พอ */
+  shortages: { itemId: number; need: number; have: number }[]
+  /** รอบที่ระบบปิดให้ รอยืนยัน */
+  review: { id: number; feedDate: string; dueAt: string; fedAt: string | null; total: number; little: number; none: number }[]
+  /** รอบก่อน — เฉพาะตัวที่ไม่กิน/กินน้อย */
+  last: { roundId: number; feedDate: string; results: { crabId: number; result: EatResult }[] } | null
+}
+
+export interface FeedRoundRow {
+  id: number
+  feedDate: string
+  dueAt: string
+  status: 'OPEN' | 'DONE' | 'SKIPPED'
+  fedAt: string | null
+  closedAt: string | null
+  autoClosed: boolean
+  reviewPending: boolean
+  total: number
+  little: number
+  none: number
+  food: { itemId: number; qty: number }[]
+}
+
+export interface EntriesInput {
+  crabIds?: number[]
+  fromItemId?: number
+  result?: EatResult
+  itemId?: number | null
+  pieces?: number
+}
+
+/** รอบ 1 รอบพร้อมผลการกินรายตัว (แก้ย้อนหลัง) */
+export interface FeedRoundDetail {
+  id: number
+  systemId: number
+  feedDate: string
+  dueAt: string
+  status: 'OPEN' | 'DONE' | 'SKIPPED'
+  fedAt: string | null
+  closedAt: string | null
+  autoClosed: boolean
+  reviewPending: boolean
+  entries: (FeedEntry & { crabName: string; boxCode: string | null; side: BoxSide | null })[]
 }

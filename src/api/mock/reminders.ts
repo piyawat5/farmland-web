@@ -1,6 +1,7 @@
 import { ApiError, type ApiClient } from '../contract'
 import type { AttentionItem, PlannedItem, Priority, ReminderKind, ReminderRule, ReminderTask, RepeatType, TaskStatus } from '../types'
 import { farmDb, lastOf, setCheckDaysProvider } from './farm'
+import { lowFeedItems, markFedForSystem, openUnfedRounds } from './feed'
 import { fmtDayLong } from '@/lib/date'
 import {
   addDays,
@@ -63,6 +64,7 @@ const KIND_ICON: Record<ReminderKind, string> = {
   FILTER: '🧽',
   CUSTOM: '🔔',
   LOT_COST: '💰',
+  FEED_LOW: '🛒',
 }
 
 const sched = (r: MRule) => ({ repeat: r.repeat, everyDays: r.everyDays, weekdays: r.weekdays, timeOfDay: r.timeOfDay })
@@ -199,6 +201,21 @@ function sync(now = new Date()) {
   for (const t of rdb.tasks) {
     if (t.kind === 'LOT_COST' && t.status === 'OPEN' && !lots.some((l) => l.id === t.refId)) closeAuto(t, now)
   }
+  // ให้อาหารปู (P4): รอบเปิดแล้วยังไม่กด "ให้อาหารแล้ว" = มีงาน
+  const unfed = openUnfedRounds()
+  for (const r of rdb.rules.filter((x) => x.kind === 'FEEDING' && x.active)) {
+    const u = unfed.find((x) => x.systemId === r.systemId)
+    if (u) pushTask({ systemId: r.systemId, ruleId: r.id, kind: 'FEEDING', title: r.title, priority: r.priority, dueAt: u.dueAt, refId: null, openKey: `rule:${r.id}` })
+  }
+  for (const t of rdb.tasks) {
+    if (t.kind === 'FEEDING' && t.status === 'OPEN' && !unfed.some((u) => u.systemId === t.systemId)) closeAuto(t, now)
+  }
+  // อาหารใกล้หมด (พอไม่ถึง 2 รอบ)
+  const low = lowFeedItems()
+  for (const f of low) pushTask({ systemId: null, ruleId: null, kind: 'FEED_LOW', title: `${f.name}ใกล้หมด — ซื้อเพิ่ม`, priority: 'MEDIUM', dueAt: now, refId: f.id, openKey: `feed:${f.id}` })
+  for (const t of rdb.tasks) {
+    if (t.kind === 'FEED_LOW' && t.status === 'OPEN' && !low.some((f) => f.id === t.refId)) closeAuto(t, now)
+  }
 }
 
 const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const
@@ -223,7 +240,7 @@ function shape(t: MTask, now: Date): ReminderTask {
     refId: t.refId,
     isDue: t.dueAt <= now,
     overdueDays: Math.max(0, dayDiff(t.dueAt, now)),
-    canComplete: t.kind !== 'LOT_COST',
+    canComplete: t.kind !== 'LOT_COST' && t.kind !== 'FEED_LOW',
     count: t.kind === 'CRAB_CHECK' ? (d?.count ?? 0) : null,
   }
 }
@@ -259,6 +276,8 @@ async function close(id: number, status: 'DONE' | 'SKIPPED', doneAt?: string) {
   if (!t) throw new ApiError('ไม่พบงานนี้', 404)
   if (t.status !== 'OPEN') throw new ApiError('งานนี้ปิดไปแล้ว', 400)
   if (t.kind === 'LOT_COST') throw new ApiError('งานนี้จะปิดเองเมื่อใส่ราคาล็อตแล้ว', 400)
+  if (t.kind === 'FEED_LOW') throw new ApiError('งานนี้จะปิดเองเมื่อซื้ออาหารเพิ่ม', 400)
+  if (t.kind === 'FEEDING' && t.systemId && status === 'DONE') markFedForSystem(t.systemId)
   const at = doneAt && new Date(doneAt) < now ? new Date(doneAt) : now
   Object.assign(t, { status, doneAt: at, closedBy: 'USER', openKey: null })
   const rule = rdb.rules.find((r) => r.id === t.ruleId)

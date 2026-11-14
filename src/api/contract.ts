@@ -13,6 +13,14 @@ import type {
   CrabSystem,
   CreateCrabInput,
   EggEstimate,
+  EntriesInput,
+  FeedCurrent,
+  FeedItem,
+  FeedRoundDetail,
+  FeedRoundRow,
+  PlanData,
+  FeedPlanInput,
+  StockMove,
   GrantInput,
   LotDetail,
   LotSummary,
@@ -139,6 +147,32 @@ export interface ApiClient {
     doRuleNow(ruleId: number): Promise<void>
     /** ส่งอีเมลทดสอบไปที่อีเมลรับแจ้งเตือน */
     testEmail(): Promise<{ sentTo: string; tasks: number }>
+  }
+
+  // ── อาหารปู (P4) ──
+  feed: {
+    items(): Promise<FeedItem[]>
+    createItem(input: { name: string; emoji?: string | null; unit?: string }): Promise<{ id: number }>
+    updateItem(id: number, input: { name?: string; emoji?: string | null; unit?: string; active?: boolean }): Promise<void>
+    /** + ซื้ออาหาร (ราคาไม่ใส่ก็ได้) */
+    buy(id: number, input: { qty: number; priceTHB?: number | null; note?: string | null }): Promise<void>
+    /** นับสต็อกใหม่ = มีอยู่จริงเท่านี้ */
+    recount(id: number, qty: number): Promise<void>
+    moves(id: number): Promise<StockMove[]>
+    plan(systemId: number): Promise<PlanData>
+    savePlan(input: FeedPlanInput): Promise<PlanData>
+    /** ปรับวันเดียว: skip = วันนี้ไม่ให้อาหาร · itemId = เปลี่ยนอาหาร · ทั้งคู่ว่าง = กลับไปตามแผน */
+    setPlanDay(input: { systemId: number; date: string; skip: boolean; itemId: number | null }): Promise<PlanData>
+    current(systemId: number): Promise<FeedCurrent>
+    rounds(systemId: number, take?: number): Promise<FeedRoundRow[]>
+    round(roundId: number): Promise<FeedRoundDetail>
+    start(systemId: number): Promise<{ id: number }>
+    fed(roundId: number): Promise<void>
+    close(roundId: number): Promise<void>
+    review(roundId: number, action: 'ok' | 'not_fed'): Promise<void>
+    updateEntries(roundId: number, input: EntriesInput): Promise<void>
+    /** ฟังการเปลี่ยนแปลงรอบให้อาหารจากเครื่องอื่น (คืนฟังก์ชันเลิกฟัง) — demo = ไม่มี */
+    subscribe(systemId: number, onChange: () => void): () => void
   }
 
   admin: {

@@ -1,5 +1,6 @@
 import type { ApiClient } from '../contract'
 import { baseURL, http } from './client'
+import { subscribeFeeding } from './realtime'
 
 // ตัวจริง — ยิง backend ตาม API.md
 const get = async <T>(url: string, params?: object) => (await http.get<T>(url, { params })).data
@@ -106,6 +107,41 @@ export const httpApi: ApiClient = {
       await post(`/reminders/rules/${ruleId}/done`)
     },
     testEmail: () => post('/reminders/test-email'),
+  },
+
+  feed: {
+    items: () => get('/feed/items'),
+    createItem: (input) => post('/feed/items', input),
+    updateItem: async (id, input) => {
+      await patch(`/feed/items/${id}`, input)
+    },
+    buy: async (id, input) => {
+      await post(`/feed/items/${id}/buy`, input)
+    },
+    recount: async (id, qty) => {
+      await post(`/feed/items/${id}/count`, { qty })
+    },
+    moves: (id) => get(`/feed/items/${id}/moves`),
+    plan: (systemId) => get('/feed/plan', { systemId }),
+    savePlan: (input) => put('/feed/plan', input),
+    setPlanDay: (input) => put('/feed/plan/day', input),
+    current: (systemId) => get('/feed/current', { systemId }),
+    rounds: (systemId, take) => get('/feed/rounds', { systemId, take }),
+    round: (id) => get(`/feed/rounds/${id}`),
+    start: (systemId) => post('/feed/rounds/start', { systemId }),
+    fed: async (id) => {
+      await post(`/feed/rounds/${id}/fed`)
+    },
+    close: async (id) => {
+      await post(`/feed/rounds/${id}/close`)
+    },
+    review: async (id, action) => {
+      await post(`/feed/rounds/${id}/review`, { action })
+    },
+    updateEntries: async (id, input) => {
+      await patch(`/feed/rounds/${id}/entries`, input)
+    },
+    subscribe: subscribeFeeding,
   },
 
   admin: {

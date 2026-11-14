@@ -296,7 +296,7 @@ const header = computed(() => (isEdit.value ? 'ตั้งค่าเตือ
         <!-- บ่อยแค่ไหน -->
         <div v-if="isFeeding" class="fd-info">
           <i class="pi pi-info-circle" />
-          <span>เตือนตามแผนให้อาหาร — ตั้งวันให้อาหารได้ในเมนู "อาหารปู" (กำลังมาเร็วๆ นี้)</span>
+          <span>เตือนตอนถึงเวลาให้อาหารตามแผน · ปิดเองเมื่อกด "ให้อาหารแล้ว" — ตั้งวัน/เวลา/อาหารได้ที่เมนู <router-link to="/feed">อาหารปู</router-link></span>
         </div>
 
         <div v-else-if="isCrab" class="flex flex-col gap-2">

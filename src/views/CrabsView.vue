@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { BoxSide, CrabBox, GridCrab } from '@/api/types'
+import { useToast } from 'primevue/usetoast'
+import { errorMessage } from '@/api'
+import type { BoxSide, CrabBox, EatResult, GridCrab } from '@/api/types'
+import FeedingBar from '@/components/feed/FeedingBar.vue'
+import RoundEditDialog from '@/components/feed/RoundEditDialog.vue'
+import VoiceFeedMode from '@/components/feed/VoiceFeedMode.vue'
+import type { FeedMark } from '@/components/farm/CrabGrid.vue'
 import AttentionMark from '@/components/AttentionMark.vue'
 import AddCrabDialog from '@/components/farm/AddCrabDialog.vue'
 import CrabDialog from '@/components/farm/CrabDialog.vue'
@@ -12,14 +18,17 @@ import LotsDialog from '@/components/farm/LotsDialog.vue'
 import { useAttentionStore } from '@/stores/attention'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
-import { CRAB_TYPES, SIDE_OPTIONS, boxLabel, crabTypeOf, isCheckDue, layoutOf } from '@/lib/farm'
+import { useFeedingStore } from '@/stores/feeding'
+import { CRAB_TYPES, SIDE_OPTIONS, boxLabel, crabTypeOf, isCheckDue, layoutOf, rowLetter } from '@/lib/farm'
+import { fmtPieces, itemName, nextResult, resultOf, type TapMode, type VoiceStop } from '@/lib/feed'
 import { fmtWeight } from '@/lib/format'
 
 // ════════════════════════════════════════════════════════════════════
 //  หน้ากล่องปู (ข้อ 4.6) — หน้าที่ผู้ใช้เปิดบ่อยที่สุด
 //  ปุ่มหลัก: ➕ รับปูเข้า · 📦 ล็อตปู (⚠ ถ้ามีล็อตยังไม่ใส่ราคา)
 //  แตะกล่อง: ว่าง → เพิ่มปู · 1 ตัว → ป๊อปอัปปู · หลายตัว → เลือกตัว
-//  (ให้อาหาร = P4, ขายปู = P6, สถานะน้ำ = P5 จะมาวางในหน้านี้)
+//  แถบให้อาหาร (P4): ตอนรอบเปิด แตะกล่อง = บันทึกการกิน (กินหมด → ไม่กิน → กินน้อย) / เลือกกล่องแบ่งอาหาร
+//  (ขายปู = P6, สถานะน้ำ = P5 จะมาวางในหน้านี้)
 // ════════════════════════════════════════════════════════════════════
 
 const farm = useFarmStore()
@@ -27,6 +36,8 @@ const auth = useAuthStore()
 const attention = useAttentionStore()
 const route = useRoute()
 const router = useRouter()
+const toast = useToast()
+const feeding = useFeedingStore()
 
 const side = ref<BoxSide>('FRONT')
 const intakeOpen = ref(false)
@@ -43,6 +54,7 @@ onMounted(async () => {
   const action = route.query.action
   if (action === 'system') farm.openSystemDialog()
   else if (action === 'intake' && farm.current) intakeOpen.value = true
+  else if (action === 'feed') document.querySelector('.fd-feed')?.scrollIntoView({ block: 'center' })
   else if (action === 'lots' && farm.current) {
     // มาจากงานแจ้งเตือน "ใส่ราคาล็อต" → กางล็อตนั้นให้เลย
     focusLotId.value = route.query.lot ? Number(route.query.lot) : null
@@ -71,8 +83,138 @@ const summary = computed(() => {
 })
 const lotsMissing = computed(() => attention.items.find((i) => i.key === 'lot_cost_missing')?.count ?? 0)
 
+// ── ให้อาหาร (P4) ──
+const tapMode = ref<TapMode>('crab')
+const picked = ref<Set<number>>(new Set())
+const voiceOpen = ref(false)
+const voiceKind = ref<'feed' | 'collect'>('feed')
+const editRoundId = ref<number | null>(null)
+onMounted(() => void feeding.load())
+// ให้อาหารแล้ว = ช่วงบันทึกการกิน → แตะกล่องเพื่อบันทึกเลย · ไม่มีรอบ = กลับเป็นดูปู
+watch(
+  () => feeding.phase,
+  (p) => {
+    if (p === 'record') tapMode.value = 'record'
+    else if (p === 'idle') tapMode.value = 'crab'
+  },
+  { immediate: true },
+)
+watch(
+  () => farm.current?.id,
+  () => (picked.value = new Set()),
+)
+
+const crabsIn = (boxId: number) => (grid.value?.crabs ?? []).filter((c) => c.boxId === boxId)
+const RANK: Record<EatResult, number> = { ATE: 0, LITTLE: 1, NONE: 2 }
+/** ผลการกินของกล่อง = ตัวที่แย่สุดในกล่อง */
+function boxResult(boxId: number): EatResult {
+  let worst: EatResult = 'ATE'
+  for (const c of crabsIn(boxId)) {
+    const r = feeding.entryByCrab.get(c.id)?.result ?? 'ATE'
+    if (RANK[r] > RANK[worst]) worst = r
+  }
+  return worst
+}
+
+const feedMarks = computed<Map<number, FeedMark> | undefined>(() => {
+  if (!feeding.round || tapMode.value === 'crab') return undefined
+  const multiFood = feeding.roundFoods.length > 1 || tapMode.value === 'food'
+  const m = new Map<number, FeedMark>()
+  for (const b of grid.value?.boxes ?? []) {
+    const cs = crabsIn(b.id)
+    if (!cs.length) continue
+    const e = feeding.entryByCrab.get(cs[0].id)
+    m.set(b.id, {
+      result: boxResult(b.id),
+      food: multiFood ? (itemName(feeding.items, e?.itemId)?.emoji ?? undefined) : undefined,
+      picked: picked.value.has(b.id),
+    })
+  }
+  return m
+})
+
+const rowsWithCrabs = computed(() => {
+  const rows = new Set<number>()
+  for (const b of sideBoxes.value) if (crabsIn(b.id).length) rows.add(b.row)
+  return [...rows].sort((a, b) => a - b).map((r) => rowLetter(r))
+})
+function pickRow(letter: string) {
+  const next = new Set(picked.value)
+  for (const b of sideBoxes.value) if (rowLetter(b.row) === letter && crabsIn(b.id).length) next.add(b.id)
+  picked.value = next
+}
+async function applyFood(itemId: number) {
+  const crabIds = [...picked.value].flatMap((id) => crabsIn(id).map((c) => c.id))
+  try {
+    await feeding.setFood(crabIds, itemId)
+    toast.add({ severity: 'success', summary: `ให้${itemName(feeding.items, itemId)?.name} ${picked.value.size} กล่อง`, life: 2500 })
+    picked.value = new Set()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  }
+}
+
+function setResult(crabIds: number[], result: EatResult) {
+  feeding.setResult(crabIds, result)?.catch((e) => toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 }))
+}
+
+/** จุดแวะของโหมดเสียง: กล่องที่มีปู เรียงตามผังจริง (ด้านหน้าก่อน แล้วด้านหลัง) */
+const voiceStops = computed<VoiceStop[]>(() => {
+  const boxes = [...(grid.value?.boxes ?? [])].sort(
+    (a, b) => (a.side === b.side ? 0 : a.side === 'FRONT' ? -1 : 1) || a.row - b.row || a.col - b.col,
+  )
+  const out: VoiceStop[] = []
+  for (const b of boxes) {
+    const cs = crabsIn(b.id)
+    if (!cs.length) continue
+    const e = feeding.entryByCrab.get(cs[0].id)
+    const it = itemName(feeding.items, e?.itemId)
+    const qty = e ? fmtPieces(e.pieces, it?.unit) : ''
+    const last = cs.map((c) => feeding.lastByCrab.get(c.id)).find((r) => r && r !== 'ATE')
+    out.push({
+      boxId: b.id,
+      code: b.code,
+      side: b.side,
+      crabIds: cs.map((c) => c.id),
+      crabNames: cs.map((c) => c.name),
+      food: it ? `${it.emoji ?? ''} ${it.name} ${qty}`.trim() : qty,
+      foodSpeak: it ? `${it.name} ${qty}` : qty,
+      note: last ? `รอบก่อน${resultOf(last).label}` : '',
+      result: boxResult(b.id),
+    })
+  }
+  return out
+})
+function openVoice(kind: 'feed' | 'collect') {
+  voiceKind.value = kind
+  voiceOpen.value = true
+}
+async function onVoiceFinish() {
+  try {
+    if (voiceKind.value === 'feed') await feeding.fed()
+    else await feeding.close()
+    toast.add({ severity: 'success', summary: voiceKind.value === 'feed' ? 'บันทึกว่าให้อาหารแล้ว' : 'ปิดรอบให้อาหารแล้ว', life: 2500 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  }
+}
+
 function onPick(box: CrabBox) {
   const crabs = (grid.value?.crabs ?? []).filter((c) => c.boxId === box.id)
+  if (feeding.round && crabs.length && tapMode.value === 'record') {
+    setResult(
+      crabs.map((c) => c.id),
+      nextResult(boxResult(box.id)),
+    )
+    return
+  }
+  if (feeding.round && crabs.length && tapMode.value === 'food') {
+    const next = new Set(picked.value)
+    if (next.has(box.id)) next.delete(box.id)
+    else next.add(box.id)
+    picked.value = next
+    return
+  }
   if (!crabs.length) addBox.value = box
   else if (crabs.length === 1) crabId.value = crabs[0].id
   else chooser.value = { box, crabs }
@@ -122,6 +264,18 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
       </div>
     </div>
 
+    <!-- รอบให้อาหาร (P4) -->
+    <FeedingBar
+      v-model:mode="tapMode"
+      :picked-count="picked.size"
+      :rows="rowsWithCrabs"
+      @voice="openVoice"
+      @pick-row="pickRow"
+      @clear-picked="picked = new Set()"
+      @apply-food="applyFood"
+      @edit-round="(id) => (editRoundId = id)"
+    />
+
     <!-- ปุ่มหลัก (มือถือ: ติดขอบล่างจอ) -->
     <div class="fd-actionbar">
       <AttentionMark k="crabs-intake" bubble class="flex-1">
@@ -139,7 +293,15 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
         <span class="text-sm text-muted-color">ดูกล่องแบบที่ยืนมองอยู่ด้าน{{ side === 'FRONT' ? 'หน้า' : 'หลัง' }}</span>
       </div>
       <div v-if="farm.gridLoading && !grid" class="flex justify-center py-8"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
-      <CrabGrid v-else-if="grid" :layout="grid.system.layout" :boxes="sideBoxes" :crabs="grid.crabs" :check-days="grid.checkEveryDays" @pick="onPick" />
+      <CrabGrid
+        v-else-if="grid"
+        :layout="grid.system.layout"
+        :boxes="sideBoxes"
+        :crabs="grid.crabs"
+        :check-days="grid.checkEveryDays"
+        :feed-marks="feedMarks"
+        @pick="onPick"
+      />
 
       <div class="fd-legend">
         <span v-for="t in CRAB_TYPES" :key="t.value"><i :style="{ background: t.color }" />{{ t.label }}</span>
@@ -152,6 +314,8 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
   <div v-else class="flex justify-center py-10"><ProgressSpinner style="width: 3rem; height: 3rem" /></div>
 
   <IntakeDialog v-model:visible="intakeOpen" />
+  <VoiceFeedMode v-model:visible="voiceOpen" :kind="voiceKind" :stops="voiceStops" :double="isDouble" @set-result="setResult" @finish="onVoiceFinish" />
+  <RoundEditDialog v-model:round-id="editRoundId" :items="feeding.items" @saved="feeding.afterChange()" />
   <LotsDialog v-model:visible="lotsOpen" :focus-lot-id="focusLotId" />
   <AddCrabDialog v-model:box="addBox" @added="(id) => { farm.refresh(); crabId = id }" />
   <CrabDialog v-model:crab-id="crabId" @changed="farm.refresh()" @open-lots="openLots" />
