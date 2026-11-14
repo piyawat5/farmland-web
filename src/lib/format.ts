@@ -22,5 +22,7 @@ export function fmtWeight(g: number | null | undefined, unit: WeightUnit): strin
 
 // ── เงิน ──
 export function fmtBaht(n: number | null | undefined): string {
-  return n == null ? '-' : `฿${n.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`
+  if (n == null) return '-'
+  const satang = Math.round(n * 100) % 100 !== 0
+  return `฿${n.toLocaleString('th-TH', { minimumFractionDigits: satang ? 2 : 0, maximumFractionDigits: 2 })}`
 }

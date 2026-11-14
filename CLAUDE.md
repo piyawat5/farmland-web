@@ -23,9 +23,24 @@ src/
   lib/date.ts          — วันที่ไทยมีชื่อวัน "วันจันทร์ที่ 20 ต.ค. 69" + relDay — ใช้ทุกที่ ห้ามจัดรูปวันที่เอง
   lib/format.ts        — fmtWeight (กรัม→ขีด/กรัม) · fmtBaht
   lib/promptpay.ts     — QR พร้อมเพย์ (EMVCo) ทำในเครื่อง
-  stores/              — auth (me + access) · attention (ป้าย ⚠) · admin (ตัวเลขหลังบ้าน)
+  stores/              — auth (me + access) · attention (ป้าย ⚠) · admin (ตัวเลขหลังบ้าน) · farm (ระบบปู + ผังกล่อง + ชนิดปูล่าสุด)
   components/AttentionMark.vue — ครอบปุ่มเป้าหมาย: ⚠ + กล่องข้อความชี้ (key ตรงกับ target จาก /api/attention)
-  views/               — auth/ · SubscriptionView (รอเปิดใช้งาน/ต่ออายุ) · HomeView · ProfileView · admin/ · legal/ · ComingSoonView
+  views/               — auth/ · SubscriptionView (รอเปิดใช้งาน/ต่ออายุ) · HomeView · ProfileView · CrabsView · admin/ · legal/ · ComingSoonView
+
+  # P2 ฟาร์ม
+  api/mock/farm.ts     — ฟาร์มตัวอย่างของ demo + กติกาเดียวกับ backend (แบ่งต้นทุน/ค่าล่าสุด/ย่อผัง) — แก้ BE แล้วต้องแก้ตรงนี้ด้วย
+  lib/farm.ts          — ชนิดปู/เพศ/เกรด · รหัสกล่อง · boxLabel (หน้า/หลัง) · daysInFarm (นับจากวันรับล็อต) · isCheckDue (21 วัน → P3 อ่านจากกฎ) · สีเคเบิ้ลไทล์
+  lib/checkDraft.ts    — ร่างการเช็ค 1 รอบ + checkProblem (มีรูปต้องมี %) — ใช้ร่วม เช็ควันนี้ / แก้รอบนี้ / รับปูเข้า
+  lib/photoViewer.ts + components/PhotoViewer.vue — ตัวดูรูปกลาง (mount ใน App.vue) openPhotos(items, index)
+  lib/image.ts         — ย่อรูปก่อนอัป (1600px JPEG) · lib/eggAi.ts — สถานะ AI (cache)
+  components/SelectOrCreate.vue — เลือกคู่ค้า + "เพิ่มใหม่" ในช่อง (ข้อ 4.14.5) ใช้ซ้ำได้ทุกที่
+  components/farm/     — CrabGrid (ผังกล่อง 1 ด้าน · compact สำหรับรับปู) · CrabDialog (ป๊อปอัปปู) · CheckFields (ช่องเช็ค + AI)
+                         · CrabQuickForm · IntakeDialog (รับปูเข้า 3 ขั้น) · AddCrabDialog · LotsDialog · SystemDialog + LayoutIcon
+                         · SystemSwitcher (แถบบน) · WeightInput (สลับ ขีด/กรัม ในช่อง) · PhotoPicker
 ```
+- ⚠️ **กล่องข้อความ ⚠ ต้องแทรกใต้ปุ่ม ไม่ลอยทับ** — ตอนทดสอบเคยลอยทับปุ่มสลับด้านหน้า/หลังจนกดไม่ได้
+- ⚠️ **overlay ซ้อน Dialog ต้องดัก Esc ที่ `window` capture phase แล้ว `stopPropagation`** — Dialog ของ PrimeVue ดัก Esc ที่ document ก่อน (เคยกด Esc ปิดรูปแล้วป๊อปอัปปูปิดตาม)
+- ⚠️ ฟอร์มที่มีรูป/AI: ปุ่มบันทึกปิดระหว่างอัปรูป และระหว่าง AI ดูรูป (ถ้าผู้ใช้ยังไม่พิมพ์ % เอง) · AI เติม % เฉพาะตอนผู้ใช้ยังไม่พิมพ์ · `aiPct` เก็บเสมอ (BE ใช้แยกรอบที่คนแก้ค่า AI)
+- หน้าต่างสร้างระบบมีตัวเดียวใน `AppLayout` เปิดผ่าน `farm.openSystemDialog(edit?)` · หน้าแรก "ทำเลย" ส่ง `/crabs?action=system|intake|lots`
 - router: `meta.public` / (ไม่มี = ล็อกอินพอ) / `meta.needsAccess` / `meta.admin` — เมนูที่ยังไม่ทำชี้ไป `ComingSoonView` (ฟังก์ชัน `soon()` ใน router) แทนที่ทีละเฟส
 - สั่งงาน: `npm run dev` (ตัวจริง ต่อ backend :3000) · `npm run dev:demo` · `npm run build` · `npm run build:demo` (→ `dist-demo/`)

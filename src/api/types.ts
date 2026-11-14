@@ -117,6 +117,8 @@ export interface AttentionItem {
   target: string
   title: string
   cta: string
+  /** ตัวเลขประกอบ เช่น จำนวนล็อตที่ยังไม่ใส่ราคา */
+  count?: number
 }
 
 // ── หลังบ้าน ──
@@ -174,3 +176,175 @@ export interface GrantInput {
 
 export type PlanInput = Omit<Plan, 'id'>
 export type ShopSettings = ShopInfo
+
+// ── ฟาร์ม (P2) ──
+
+export type SystemLayout = 'BASKET' | 'CONDO_SINGLE' | 'CONDO_DOUBLE'
+export type BoxSide = 'FRONT' | 'BACK'
+export type CrabType = 'EGG' | 'MEAT' | 'SOFT'
+export type CrabSex = 'MALE' | 'FEMALE' | 'INTERSEX'
+export type CrabGrade = 'A' | 'B'
+export type CrabStatus = 'ALIVE' | 'SOLD' | 'DEAD'
+export type ContactType = 'SELLER' | 'CUSTOMER'
+
+export interface CrabSystem {
+  id: number
+  name: string
+  layout: SystemLayout
+  rows: number
+  cols: number
+  sortOrder: number
+  aliveCrabs: number
+}
+
+export interface CrabBox {
+  id: number
+  side: BoxSide
+  row: number
+  col: number
+  code: string
+}
+
+export interface GridCrab {
+  id: number
+  boxId: number | null
+  name: string
+  type: CrabType
+  sex: CrabSex | null
+  grade: CrabGrade | null
+  cableTieColor: string | null
+  /** กรัม */
+  lastWeightG: number | null
+  /** % ไข่ (ปูไข่) / % เนื้อ (ปูเนื้อ) */
+  lastPct: number | null
+  lastPhotoUrl: string | null
+  lastCheckedAt: string | null
+  lot: { id: number; receivedAt: string; costMissing: boolean }
+}
+
+export interface SystemGrid {
+  system: Omit<CrabSystem, 'aliveCrabs'>
+  boxes: CrabBox[]
+  crabs: GridCrab[]
+}
+
+export interface Contact {
+  id: number
+  type: ContactType
+  name: string
+  phone: string | null
+  note: string | null
+}
+
+export interface LotSummary {
+  id: number
+  systemId: number
+  receivedAt: string
+  totalCost: number | null
+  costEnteredAt: string | null
+  note: string | null
+  createdAt: string
+  seller: { id: number; name: string; phone: string | null } | null
+  crabCount: number
+  aliveCount: number
+  soldCount: number
+  deadCount: number
+}
+
+export interface LotDetail extends Omit<LotSummary, 'crabCount' | 'aliveCount' | 'soldCount' | 'deadCount'> {
+  crabs: {
+    id: number
+    name: string
+    type: CrabType
+    status: CrabStatus
+    lastWeightG: number | null
+    lastPct: number | null
+    allocatedCost: number | null
+    box: { code: string; side: BoxSide } | null
+  }[]
+}
+
+export interface CrabCheck {
+  id: number
+  checkedAt: string
+  weightG: number | null
+  pct: number | null
+  aiPct: number | null
+  photoUrl: string | null
+  note: string | null
+  createdAt: string
+}
+
+export interface CrabDetail {
+  id: number
+  code: string
+  name: string
+  type: CrabType
+  sex: CrabSex | null
+  grade: CrabGrade | null
+  cableTieColor: string | null
+  status: CrabStatus
+  allocatedCost: number | null
+  lastWeightG: number | null
+  lastPct: number | null
+  lastPhotoUrl: string | null
+  lastCheckedAt: string | null
+  diedAt: string | null
+  note: string | null
+  createdAt: string
+  systemId: number
+  box: { id: number; side: BoxSide; code: string } | null
+  system: { id: number; name: string; layout: SystemLayout }
+  lot: { id: number; receivedAt: string; totalCost: number | null; seller: { id: number; name: string } | null }
+  checks: CrabCheck[]
+}
+
+export interface CheckInput {
+  checkedAt?: string
+  weightG?: number | null
+  pct?: number | null
+  aiPct?: number | null
+  photoUrl?: string | null
+  photoPublicId?: string | null
+  note?: string | null
+}
+
+export interface NewLotInput {
+  sellerId?: number | null
+  receivedAt?: string
+  totalCost?: number | null
+}
+
+export interface CreateCrabInput {
+  boxId: number
+  lotId?: number
+  newLot?: NewLotInput
+  name?: string | null
+  type: CrabType
+  sex?: CrabSex | null
+  grade?: CrabGrade | null
+  cableTieColor?: string | null
+  note?: string | null
+  check?: CheckInput
+}
+
+export interface UpdateCrabInput {
+  name?: string
+  type?: CrabType
+  sex?: CrabSex | null
+  grade?: CrabGrade | null
+  cableTieColor?: string | null
+  note?: string | null
+  boxId?: number
+  lotId?: number
+}
+
+export interface EggEstimate {
+  usable: boolean
+  pct: number | null
+  confidence: 'high' | 'medium' | 'low'
+  reason: string
+  referenceCount: number
+  previousPct: number | null
+  model: string
+}

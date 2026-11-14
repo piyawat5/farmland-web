@@ -18,20 +18,23 @@ const greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'ส
 
 type Step = { key: string; label: string; done: boolean; to?: string; target?: string; soon?: boolean }
 
+const has = (target: string) => attention.byTarget.has(target)
 const steps = computed<Step[]>(() => [
   { key: 'account', label: 'สมัครและเปิดใช้งาน', done: true },
+  { key: 'system', label: 'สร้างระบบปู', done: !has('crabs-add-system'), to: '/crabs?action=system', target: 'crabs-add-system' },
   {
-    key: 'email',
-    label: 'ใส่อีเมลรับแจ้งเตือน',
-    done: !attention.byTarget.has('profile-notify-email'),
-    to: '/profile',
-    target: 'profile-notify-email',
+    key: 'lot',
+    label: 'รับปูล็อตแรก',
+    done: !has('crabs-add-system') && !has('crabs-intake'),
+    to: '/crabs?action=intake',
+    target: 'crabs-intake',
   },
-  { key: 'system', label: 'สร้างระบบปู', done: false, soon: true },
+  { key: 'email', label: 'ใส่อีเมลรับแจ้งเตือน', done: !has('profile-notify-email'), to: '/profile', target: 'profile-notify-email' },
   { key: 'water', label: 'ตั้งค่าน้ำที่ต้องการ', done: false, soon: true },
   { key: 'feed', label: 'ตั้งแผนให้อาหาร', done: false, soon: true },
-  { key: 'lot', label: 'รับปูล็อตแรก', done: false, soon: true },
 ])
+/** ขั้นถัดไปที่ทำได้ (ปุ่ม "ทำเลย" โชว์เฉพาะขั้นนี้ ไม่ให้ตาลาย) */
+const nextStep = computed(() => steps.value.find((s) => !s.done && !s.soon && (s.key !== 'lot' || !has('crabs-add-system'))))
 const doneCount = computed(() => steps.value.filter((s) => s.done).length)
 const progress = computed(() => Math.round((doneCount.value / steps.value.length) * 100))
 
@@ -54,7 +57,7 @@ const tiles = [
       </div>
     </div>
 
-    <div v-if="doneCount < steps.length" class="card">
+    <div v-if="attention.loaded && doneCount < steps.length" class="card">
       <div class="flex items-center justify-between gap-3 mb-3">
         <h2 class="text-xl font-semibold m-0">เริ่มต้นใช้งาน</h2>
         <span class="text-muted-color">{{ doneCount }}/{{ steps.length }}</span>
@@ -68,7 +71,7 @@ const tiles = [
           </span>
           <span class="flex-1 text-lg">{{ s.label }}</span>
           <Tag v-if="s.soon" value="เร็วๆ นี้" severity="secondary" />
-          <AttentionMark v-else-if="!s.done && s.target" :k="s.target">
+          <AttentionMark v-else-if="nextStep?.key === s.key && s.target" :k="s.target">
             <Button label="ทำเลย" icon="pi pi-arrow-right" icon-pos="right" @click="$router.push(s.to!)" />
           </AttentionMark>
         </li>

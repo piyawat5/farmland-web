@@ -1,0 +1,219 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
+import { api, errorMessage } from '@/api'
+import type { CrabSystem, SystemLayout } from '@/api/types'
+import { useFarmStore } from '@/stores/farm'
+import { LAYOUTS, layoutOf } from '@/lib/farm'
+import LayoutIcon from './LayoutIcon.vue'
+
+// ════════════════════════════════════════════════════════════════════
+//  สร้าง/แก้ระบบปู (ข้อ 4.6.14) — เลือกแบบจากรูป → ตั้งชื่อ + ชั้น × ช่อง
+//  แบบระบบเปลี่ยนทีหลังไม่ได้ (ผังกล่องผูกกับแบบ) · ขยาย/ย่อผังได้
+// ════════════════════════════════════════════════════════════════════
+
+const visible = defineModel<boolean>('visible', { required: true })
+const props = defineProps<{ edit?: CrabSystem | null }>()
+
+const farm = useFarmStore()
+const toast = useToast()
+const confirm = useConfirm()
+
+const step = ref<'layout' | 'size'>('layout')
+const layout = ref<SystemLayout>('CONDO_SINGLE')
+const name = ref('')
+const rows = ref<number | null>(4)
+const cols = ref<number | null>(8)
+const saving = ref(false)
+
+watch(visible, (open) => {
+  if (!open) return
+  if (props.edit) {
+    step.value = 'size'
+    layout.value = props.edit.layout
+    name.value = props.edit.name
+    rows.value = props.edit.rows
+    cols.value = props.edit.cols
+  } else {
+    step.value = 'layout'
+    name.value = farm.systems.length ? `ระบบปู ${farm.systems.length + 1}` : 'ระบบปู 1'
+    rows.value = 4
+    cols.value = 8
+  }
+})
+
+const isBasket = computed(() => layout.value === 'BASKET')
+const sides = computed(() => (layout.value === 'CONDO_DOUBLE' ? 2 : 1))
+const total = computed(() => (rows.value ?? 0) * (cols.value ?? 0) * sides.value)
+const rowWord = computed(() => (isBasket.value ? 'แถว' : 'ชั้น'))
+const colWord = computed(() => (isBasket.value ? 'ตะกร้าต่อแถว' : 'กล่องต่อชั้น'))
+
+function chooseLayout(l: SystemLayout) {
+  layout.value = l
+  step.value = 'size'
+}
+
+async function save() {
+  if (!name.value.trim() || !rows.value || !cols.value) return
+  saving.value = true
+  try {
+    if (props.edit) {
+      await farm.updateSystem(props.edit.id, { name: name.value, rows: rows.value, cols: cols.value })
+      toast.add({ severity: 'success', summary: 'บันทึกแล้ว', life: 2500 })
+    } else {
+      await farm.createSystem({ name: name.value, layout: layout.value, rows: rows.value, cols: cols.value })
+      toast.add({ severity: 'success', summary: 'สร้างระบบปูแล้ว 🎉', detail: 'ต่อไปกด "รับปูเข้า" เพื่อใส่ปูล็อตแรก', life: 5000 })
+    }
+    visible.value = false
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 6000 })
+  } finally {
+    saving.value = false
+  }
+}
+
+function remove() {
+  const s = props.edit
+  if (!s) return
+  confirm.require({
+    header: `ลบ "${s.name}"?`,
+    message: 'ลบได้เฉพาะระบบที่ไม่เคยมีปู',
+    acceptLabel: 'ลบ',
+    rejectLabel: 'ไม่',
+    acceptProps: { severity: 'danger' },
+    accept: async () => {
+      try {
+        await api.systems.remove(s.id)
+        visible.value = false
+        await farm.loadSystems()
+        await farm.loadGrid()
+      } catch (e) {
+        toast.add({ severity: 'error', summary: errorMessage(e), life: 5000 })
+      }
+    },
+  })
+}
+</script>
+
+<template>
+  <Dialog
+    v-model:visible="visible"
+    modal
+    :header="edit ? 'แก้ระบบปู' : 'สร้างระบบปู'"
+    :style="{ width: '40rem' }"
+    :breakpoints="{ '640px': '100vw' }"
+    :dismissable-mask="!saving"
+  >
+    <!-- 1) เลือกแบบ -->
+    <div v-if="step === 'layout'" class="flex flex-col gap-3">
+      <p class="m-0 text-lg">ปูของคุณเลี้ยงแบบไหน?</p>
+      <button v-for="l in LAYOUTS" :key="l.value" type="button" class="fd-layout" @click="chooseLayout(l.value)">
+        <LayoutIcon :layout="l.value" />
+        <span class="flex flex-col gap-1 text-left">
+          <span class="text-lg font-semibold">{{ l.label }}</span>
+          <span class="text-muted-color">{{ l.hint }}</span>
+        </span>
+        <i class="pi pi-chevron-right ml-auto text-muted-color" />
+      </button>
+    </div>
+
+    <!-- 2) ชื่อ + ขนาด -->
+    <div v-else class="flex flex-col gap-4">
+      <div class="fd-chosen">
+        <LayoutIcon :layout="layout" />
+        <div class="flex-1">
+          <div class="font-semibold">{{ layoutOf(layout).label }}</div>
+          <button v-if="!edit" type="button" class="fd-link" @click="step = 'layout'">เปลี่ยนแบบ</button>
+          <div v-else class="text-sm text-muted-color">แบบระบบเปลี่ยนทีหลังไม่ได้</div>
+        </div>
+      </div>
+
+      <label class="flex flex-col gap-1">
+        <span class="font-medium">ชื่อระบบ</span>
+        <InputText v-model="name" placeholder="เช่น ระบบหน้าบ้าน" />
+      </label>
+
+      <div class="grid grid-cols-2 gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="font-medium">จำนวน{{ rowWord }}</span>
+          <InputNumber v-model="rows" :min="1" :max="30" show-buttons button-layout="horizontal" input-class="w-full text-center" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-medium">{{ colWord }}</span>
+          <InputNumber v-model="cols" :min="1" :max="60" show-buttons button-layout="horizontal" input-class="w-full text-center" />
+        </label>
+      </div>
+
+      <div class="fd-total">
+        <i class="pi pi-th-large" />
+        <span>
+          รวม <b>{{ total }}</b> {{ isBasket ? 'ตะกร้า' : 'กล่อง' }}
+          <template v-if="sides === 2">(ด้านหน้า {{ total / 2 }} + ด้านหลัง {{ total / 2 }})</template>
+        </span>
+      </div>
+      <p v-if="!edit" class="m-0 text-sm text-muted-color">
+        รหัสกล่องจะเป็น A1, A2, … (A = {{ isBasket ? 'แถวแรก' : 'ชั้นบนสุด' }}, เลข 1 = ซ้ายสุด) · เพิ่ม/ลดทีหลังได้
+      </p>
+    </div>
+
+    <template v-if="step === 'size'" #footer>
+      <Button v-if="edit && edit.aliveCrabs === 0" label="ลบระบบ" icon="pi pi-trash" severity="danger" text class="mr-auto" @click="remove" />
+      <Button label="ยกเลิก" text severity="secondary" @click="visible = false" />
+      <Button :label="edit ? 'บันทึก' : 'สร้างระบบปู'" icon="pi pi-check" :loading="saving" :disabled="!name.trim() || !rows || !cols" @click="save" />
+    </template>
+  </Dialog>
+</template>
+
+<style scoped lang="scss">
+.fd-layout {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 2px solid var(--surface-border);
+  background: var(--surface-card);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--p-primary-color);
+  }
+
+  :deep(svg) {
+    flex: 0 0 7rem;
+  }
+}
+
+.fd-chosen {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  :deep(svg) {
+    flex: 0 0 6rem;
+  }
+}
+
+.fd-total {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--p-primary-500) 12%, transparent);
+  font-size: 1.05rem;
+}
+
+.fd-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--p-primary-color);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+</style>

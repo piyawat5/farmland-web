@@ -3,6 +3,7 @@ import { useToast } from 'primevue/usetoast'
 import { useRouter } from 'vue-router'
 import { setHttpHandlers } from '@/api/http/client'
 import { useAuthStore } from '@/stores/auth'
+import PhotoViewer from '@/components/PhotoViewer.vue'
 
 const toast = useToast()
 const router = useRouter()
@@ -26,5 +27,6 @@ setHttpHandlers({
   <router-view />
   <!-- ตัวเดียวทั้งแอป (ถ้าแต่ละหน้ามีของตัวเอง popup จะเด้งซ้ำ) -->
   <Toast position="top-center" />
+  <PhotoViewer />
   <ConfirmDialog />
 </template>

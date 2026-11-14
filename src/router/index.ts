@@ -46,7 +46,7 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { needsAccess: true, title: 'หน้าแรก' } },
       { path: 'profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { needsAccess: true, title: 'บัญชี & การแจ้งเตือน' } },
-      soon('crabs', 'crabs', 'กล่องปู', 'P2', 'pi-th-large'),
+      { path: 'crabs', name: 'crabs', component: () => import('@/views/CrabsView.vue'), meta: { needsAccess: true, title: 'กล่องปู' } },
       soon('water', 'water', 'น้ำ', 'P5', 'pi-wave-pulse'),
       soon('feed', 'feed', 'อาหารปู', 'P4', 'pi-shopping-bag'),
       soon('reminders', 'reminders', 'แจ้งเตือน', 'P3', 'pi-bell'),

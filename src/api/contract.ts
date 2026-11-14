@@ -5,7 +5,20 @@ import type {
   AdminUserRow,
   AttentionItem,
   AuthResult,
+  CheckInput,
+  Contact,
+  ContactType,
+  CrabDetail,
+  CrabSystem,
+  CreateCrabInput,
+  EggEstimate,
   GrantInput,
+  LotDetail,
+  LotSummary,
+  NewLotInput,
+  SystemGrid,
+  SystemLayout,
+  UpdateCrabInput,
   Me,
   MyBilling,
   Paged,
@@ -62,6 +75,45 @@ export interface ApiClient {
 
   attention: {
     list(): Promise<AttentionItem[]>
+  }
+
+  // ── ฟาร์ม (P2) ──
+  systems: {
+    list(): Promise<CrabSystem[]>
+    create(input: { name: string; layout: SystemLayout; rows: number; cols: number }): Promise<CrabSystem>
+    update(id: number, input: { name?: string; rows?: number; cols?: number }): Promise<Omit<CrabSystem, 'aliveCrabs'>>
+    remove(id: number): Promise<void>
+    grid(id: number): Promise<SystemGrid>
+  }
+
+  contacts: {
+    list(type?: ContactType): Promise<Contact[]>
+    create(input: { type: ContactType; name: string; phone?: string | null; note?: string | null }): Promise<Contact>
+  }
+
+  lots: {
+    list(q: { systemId?: number; costMissing?: boolean }): Promise<LotSummary[]>
+    get(id: number): Promise<LotDetail>
+    update(id: number, input: NewLotInput & { note?: string | null }): Promise<LotSummary>
+    remove(id: number): Promise<void>
+  }
+
+  crabs: {
+    create(input: CreateCrabInput): Promise<CrabDetail>
+    get(id: number): Promise<CrabDetail>
+    update(id: number, input: UpdateCrabInput): Promise<CrabDetail>
+    setDead(id: number, dead: boolean): Promise<CrabDetail>
+    remove(id: number): Promise<void>
+    /** "เช็ควันนี้" = เพิ่มรอบใหม่ */
+    addCheck(id: number, input: CheckInput): Promise<CrabDetail>
+    /** "แก้รอบนี้" */
+    updateCheck(checkId: number, input: CheckInput): Promise<CrabDetail>
+    removeCheck(checkId: number): Promise<CrabDetail>
+  }
+
+  eggAi: {
+    status(): Promise<{ enabled: boolean }>
+    estimate(input: { imageUrl: string; crabId?: number }): Promise<EggEstimate>
   }
 
   admin: {

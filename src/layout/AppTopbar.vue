@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { isDemo } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
+import { useFarmStore } from '@/stores/farm'
+import SystemSwitcher from '@/components/farm/SystemSwitcher.vue'
 import { useAppTheme } from '@/lib/theme'
 import { THEME_FAMILIES } from '@/theme/families'
 import { useLayout } from './composables/layout'
@@ -13,6 +15,7 @@ const auth = useAuthStore()
 const attention = useAttentionStore()
 const router = useRouter()
 const theme = useAppTheme()
+const farm = useFarmStore()
 
 const profileAttention = computed(() => attention.forMenu('profile').length > 0)
 const initial = computed(() => (auth.displayName || '?').trim().charAt(0).toUpperCase())
@@ -29,6 +32,7 @@ async function logout() {
   popover.value?.hide()
   await auth.logout()
   attention.clear()
+  farm.clear()
   router.replace('/login')
 }
 </script>
@@ -41,12 +45,13 @@ async function logout() {
       </button>
       <router-link to="/" class="layout-topbar-logo fd-on-bar fd-brand">
         <span aria-hidden="true">🦀</span>
-        <span class="font-semibold">ระบบจัดการปู</span>
+        <span class="font-semibold" :class="{ 'fd-brand-text': farm.current }">ระบบจัดการปู</span>
       </router-link>
       <Tag v-if="isDemo" value="เดโม" severity="warn" class="ml-2" />
     </div>
 
     <div class="layout-topbar-actions items-center">
+      <SystemSwitcher />
       <button
         type="button"
         class="layout-topbar-action fd-on-bar"
@@ -110,6 +115,12 @@ async function logout() {
 }
 .fd-brand {
   white-space: nowrap;
+}
+/* มือถือแคบ + มีตัวเลือกระบบปู → เหลือแค่รูปปู ประหยัดที่ */
+@media (max-width: 576px) {
+  .fd-brand-text {
+    display: none;
+  }
 }
 /* มือถือ: ชื่อระบบต้องอยู่บรรทัดเดียว */
 @media (max-width: 991px) {

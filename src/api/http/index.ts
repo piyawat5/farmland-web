@@ -52,6 +52,42 @@ export const httpApi: ApiClient = {
     list: async () => (await get<{ items: Awaited<ReturnType<ApiClient['attention']['list']>> }>('/attention')).items,
   },
 
+  systems: {
+    list: () => get('/systems'),
+    create: (input) => post('/systems', input),
+    update: (id, input) => patch(`/systems/${id}`, input),
+    remove: (id) => del(`/systems/${id}`),
+    grid: (id) => get(`/systems/${id}/grid`),
+  },
+
+  contacts: {
+    list: (type) => get('/contacts', type ? { type } : undefined),
+    create: (input) => post('/contacts', input),
+  },
+
+  lots: {
+    list: (q) => get('/lots', { systemId: q.systemId, costMissing: q.costMissing ? 'true' : undefined }),
+    get: (id) => get(`/lots/${id}`),
+    update: (id, input) => patch(`/lots/${id}`, input),
+    remove: (id) => del(`/lots/${id}`),
+  },
+
+  crabs: {
+    create: (input) => post('/crabs', input),
+    get: (id) => get(`/crabs/${id}`),
+    update: (id, input) => patch(`/crabs/${id}`, input),
+    setDead: (id, dead) => post(`/crabs/${id}/dead`, { dead }),
+    remove: (id) => del(`/crabs/${id}`),
+    addCheck: (id, input) => post(`/crabs/${id}/checks`, input),
+    updateCheck: (checkId, input) => patch(`/crab-checks/${checkId}`, input),
+    removeCheck: async (checkId) => (await http.delete(`/crab-checks/${checkId}`)).data,
+  },
+
+  eggAi: {
+    status: () => get('/egg-ai'),
+    estimate: (input) => post('/egg-ai/estimate', input),
+  },
+
   admin: {
     overview: () => get('/admin/overview'),
     users: (q) => get('/admin/users', q),

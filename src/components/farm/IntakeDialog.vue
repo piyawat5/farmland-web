@@ -1,0 +1,356 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useToast } from 'primevue/usetoast'
+import { api, errorMessage } from '@/api'
+import type { BoxSide, CrabBox } from '@/api/types'
+import SelectOrCreate from '@/components/SelectOrCreate.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useFarmStore } from '@/stores/farm'
+import { checkProblem, draftToInput, emptyDraft, type CheckDraft } from '@/lib/checkDraft'
+import { SIDE_OPTIONS, boxLabel } from '@/lib/farm'
+import { dayOffset, fmtDayLong } from '@/lib/date'
+import { fmtBaht, fmtWeight } from '@/lib/format'
+import CrabGrid from './CrabGrid.vue'
+import CrabQuickForm from './CrabQuickForm.vue'
+
+// ════════════════════════════════════════════════════════════════════
+//  ➕ รับปูเข้า (ข้อ 4.6.4 / 4.6.5) — ปุ่มเดียว ไม่มี "จัดล็อตย้อนหลัง" แล้ว
+//   1) ล็อต: ซื้อจากใคร · วันที่รับ · ราคาทั้งล็อต (หรือ "ยังไม่รู้ ใส่ทีหลัง")
+//   2) แตะกล่อง → กรอกปูทีละตัว (รูป / น้ำหนัก / % ไข่ — AI เติมให้) → บันทึก → ไปกล่องว่างถัดไปเอง
+//   3) สรุป · ยังไม่ใส่ราคา = บอกว่าระบบจะเตือนจนกว่าจะใส่ (+ ช่องใส่ราคาตรงนั้นเลย)
+//  ล็อตถูกสร้างตอนบันทึกปูตัวแรก (ไม่มีล็อตว่างค้างถ้าปิดกลางทาง)
+// ════════════════════════════════════════════════════════════════════
+
+const visible = defineModel<boolean>('visible', { required: true })
+
+const farm = useFarmStore()
+const auth = useAuthStore()
+const toast = useToast()
+
+const step = ref<'lot' | 'boxes' | 'done'>('lot')
+const sellerId = ref<number | null>(null)
+const receivedAt = ref<Date>(new Date())
+const changeDate = ref(false)
+const cost = ref<number | null>(null)
+const costLater = ref(false)
+
+const lotId = ref<number | null>(null)
+const side = ref<BoxSide>('FRONT')
+const selected = ref<CrabBox | null>(null)
+const pick = ref({ ...farm.lastPick })
+const tie = ref<string | null>(null)
+const draft = ref<CheckDraft>(emptyDraft())
+const busy = ref(false)
+const saving = ref(false)
+const added = ref<{ crabId: number; boxId: number; weightG: number | null }[]>([])
+const formKey = ref(0)
+
+watch(visible, (open) => {
+  if (!open) {
+    if (added.value.length) void farm.refresh()
+    return
+  }
+  step.value = 'lot'
+  sellerId.value = null
+  receivedAt.value = new Date()
+  changeDate.value = false
+  cost.value = null
+  costLater.value = false
+  lotId.value = null
+  side.value = 'FRONT'
+  selected.value = null
+  pick.value = { ...farm.lastPick }
+  tie.value = null
+  draft.value = emptyDraft()
+  added.value = []
+})
+
+const system = computed(() => farm.grid?.system ?? null)
+const isDouble = computed(() => system.value?.layout === 'CONDO_DOUBLE')
+const sideBoxes = computed(() => (farm.grid?.boxes ?? []).filter((b) => b.side === side.value))
+const marked = computed(() => new Set(added.value.map((a) => a.boxId)))
+const occupiedCount = (boxId: number) => (farm.grid?.crabs ?? []).filter((c) => c.boxId === boxId).length
+const boxTitle = computed(() => (selected.value && system.value ? `กล่อง ${boxLabel(system.value.layout, selected.value.side, selected.value.code)}` : ''))
+const totalWeight = computed(() => added.value.reduce((s, a) => s + (a.weightG ?? 0), 0))
+const isToday = computed(() => dayOffset(receivedAt.value) === 0)
+
+const canNext = computed(() => costLater.value || (cost.value != null && cost.value >= 0))
+
+function startBoxes() {
+  step.value = 'boxes'
+  selected.value = nextEmpty(null)
+}
+
+/** กล่องว่างถัดไปตามลำดับ A1, A2, … (ข้ามกล่องที่มีปูแล้ว) */
+function nextEmpty(after: CrabBox | null): CrabBox | null {
+  const list = sideBoxes.value
+  const start = after ? list.findIndex((b) => b.id === after.id) + 1 : 0
+  for (let i = start; i < list.length; i++) {
+    if (!occupiedCount(list[i].id) && !marked.value.has(list[i].id)) return list[i]
+  }
+  return null
+}
+
+function pickBox(b: CrabBox) {
+  selected.value = b
+  tie.value = null
+  draft.value = emptyDraft()
+  formKey.value++
+}
+
+const problem = computed(() => checkProblem(draft.value, pick.value.type, { requireWeight: true }))
+
+async function saveCrab() {
+  const box = selected.value
+  if (!box || problem.value || busy.value) return
+  saving.value = true
+  try {
+    const check = draftToInput(draft.value, pick.value.type)
+    // รับปูย้อนหลัง → รอบรับเข้าลงวันที่รับล็อต (เที่ยงวัน)
+    if (!isToday.value) {
+      const d = new Date(receivedAt.value)
+      d.setHours(12, 0, 0, 0)
+      check.checkedAt = d.toISOString()
+    }
+    const crab = await api.crabs.create({
+      boxId: box.id,
+      ...(lotId.value
+        ? { lotId: lotId.value }
+        : {
+            newLot: {
+              sellerId: sellerId.value,
+              receivedAt: receivedAt.value.toISOString(),
+              totalCost: costLater.value ? null : cost.value,
+            },
+          }),
+      type: pick.value.type,
+      sex: pick.value.sex,
+      grade: pick.value.grade,
+      cableTieColor: tie.value,
+      check,
+    })
+    lotId.value = crab.lot.id
+    added.value = [...added.value, { crabId: crab.id, boxId: box.id, weightG: draft.value.weightG }]
+    farm.rememberPick(pick.value)
+    toast.add({ severity: 'success', summary: `บันทึก ${crab.name} แล้ว`, life: 1500 })
+    await farm.loadGrid()
+    const nxt = nextEmpty(box)
+    if (nxt) pickBox(nxt)
+    else {
+      selected.value = null
+      toast.add({ severity: 'info', summary: `ด้านนี้ไม่มีกล่องว่างแล้ว`, life: 3000 })
+    }
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 5000 })
+  } finally {
+    saving.value = false
+  }
+}
+
+// ── สรุป ──
+const finalCost = ref<number | null>(null)
+const savingCost = ref(false)
+async function saveCost() {
+  if (!lotId.value || finalCost.value == null) return
+  savingCost.value = true
+  try {
+    await api.lots.update(lotId.value, { totalCost: finalCost.value })
+    costLater.value = false
+    cost.value = finalCost.value
+    toast.add({ severity: 'success', summary: 'ใส่ราคาแล้ว ระบบแบ่งต้นทุนให้ทุกตัวตามน้ำหนัก', life: 4000 })
+    void farm.refresh()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  } finally {
+    savingCost.value = false
+  }
+}
+</script>
+
+<template>
+  <Dialog
+    v-model:visible="visible"
+    modal
+    header="รับปูเข้า"
+    :style="{ width: '52rem' }"
+    :breakpoints="{ '768px': '100vw' }"
+    :dismissable-mask="false"
+    class="fd-intake"
+  >
+    <!-- 1) ล็อต -->
+    <div v-if="step === 'lot'" class="flex flex-col gap-4">
+      <p class="m-0 text-muted-color">ปูที่ซื้อเข้ามาพร้อมกัน = 1 ล็อต · ระบบจะแบ่งราคาให้แต่ละตัวตามน้ำหนักเอง</p>
+
+      <label class="flex flex-col gap-1">
+        <span class="font-medium">ซื้อจากใคร <span class="text-sm text-muted-color">(ไม่ใส่ก็ได้)</span></span>
+        <SelectOrCreate v-model="sellerId" type="SELLER" />
+      </label>
+
+      <div class="flex flex-col gap-1">
+        <span class="font-medium">วันที่รับปู</span>
+        <div v-if="!changeDate" class="fd-row">
+          <i class="pi pi-calendar" />
+          <span class="flex-1">{{ isToday ? 'วันนี้ · ' : '' }}{{ fmtDayLong(receivedAt) }}</span>
+          <button type="button" class="fd-link" @click="changeDate = true">เปลี่ยนวัน</button>
+        </div>
+        <DatePicker v-else v-model="receivedAt" :max-date="new Date()" date-format="d/m/yy" show-icon class="w-full" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <span class="font-medium">ราคาทั้งล็อต (บาท)</span>
+        <InputNumber v-model="cost" :min="0" :disabled="costLater" placeholder="เช่น 3500" input-class="w-full fd-big" class="w-full" />
+        <label class="flex items-center gap-2">
+          <Checkbox v-model="costLater" binary />
+          <span>ยังไม่รู้ราคา ใส่ทีหลัง</span>
+        </label>
+        <Message v-if="costLater" severity="warn" size="small">ระบบจะขึ้น ⚠ เตือนทุกวันจนกว่าจะใส่ราคา — ไม่งั้นตอนขายจะไม่รู้ว่ากำไรเท่าไร</Message>
+      </div>
+
+      <Button label="ถัดไป: เลือกกล่อง" icon="pi pi-arrow-right" icon-pos="right" size="large" :disabled="!canNext" @click="startBoxes" />
+    </div>
+
+    <!-- 2) ใส่ปูทีละกล่อง -->
+    <div v-else-if="step === 'boxes'" class="flex flex-col gap-4">
+      <div class="fd-lotbar">
+        <span>ล็อต {{ fmtDayLong(receivedAt) }}</span>
+        <span>· {{ costLater ? 'ยังไม่ใส่ราคา' : fmtBaht(cost) }}</span>
+        <span class="ml-auto font-semibold">รับแล้ว {{ added.length }} ตัว<template v-if="totalWeight"> · {{ fmtWeight(totalWeight, auth.weightUnit) }}</template></span>
+      </div>
+
+      <SelectButton
+        v-if="isDouble"
+        v-model="side"
+        :options="SIDE_OPTIONS"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+      />
+      <p class="m-0 text-muted-color">แตะกล่องที่จะใส่ปู (กล่องว่างถัดไปถูกเลือกไว้ให้แล้ว)</p>
+      <div class="fd-mini-grid">
+        <CrabGrid
+          v-if="system"
+          :layout="system.layout"
+          :boxes="sideBoxes"
+          :crabs="farm.grid?.crabs ?? []"
+          compact
+          :selected-box-id="selected?.id"
+          :marked-box-ids="marked"
+          @pick="pickBox"
+        />
+      </div>
+
+      <div v-if="selected" class="fd-card">
+        <CrabQuickForm
+          :key="formKey"
+          v-model:pick="pick"
+          v-model:tie="tie"
+          v-model:draft="draft"
+          v-model:busy="busy"
+          :box-title="boxTitle"
+          :occupied="occupiedCount(selected.id)"
+          require-weight
+          hide-date
+        />
+        <Message v-if="problem && (draft.weightG != null || draft.photo)" severity="warn" size="small" class="mt-3">{{ problem }}</Message>
+        <Button
+          class="w-full mt-4"
+          size="large"
+          icon="pi pi-check"
+          :label="busy ? 'รอรูป/AI สักครู่…' : 'บันทึกตัวนี้ แล้วไปกล่องถัดไป'"
+          :loading="saving"
+          :disabled="!!problem || busy"
+          @click="saveCrab"
+        />
+      </div>
+    </div>
+
+    <!-- 3) สรุป -->
+    <div v-else class="flex flex-col gap-4 items-stretch">
+      <div class="fd-done">
+        <i class="pi pi-check-circle" />
+        <div>
+          <div class="text-2xl font-semibold">รับปู {{ added.length }} ตัว</div>
+          <div class="text-muted-color">น้ำหนักรวม {{ fmtWeight(totalWeight, auth.weightUnit) }} · ล็อต {{ fmtDayLong(receivedAt) }}</div>
+        </div>
+      </div>
+      <template v-if="costLater">
+        <Message severity="warn">ล็อตนี้ยังไม่ใส่ราคา — ระบบจะเตือนทุกวันจนกว่าจะใส่</Message>
+        <div class="flex gap-2">
+          <InputNumber v-model="finalCost" :min="0" placeholder="ราคาทั้งล็อต (บาท)" class="flex-1" input-class="w-full fd-big" />
+          <Button label="ใส่ราคาเลย" icon="pi pi-save" :loading="savingCost" :disabled="finalCost == null" @click="saveCost" />
+        </div>
+      </template>
+      <Message v-else severity="success">ต้นทุน {{ fmtBaht(cost) }} แบ่งให้ปูแต่ละตัวตามน้ำหนักแล้ว</Message>
+    </div>
+
+    <template #footer>
+      <template v-if="step === 'boxes'">
+        <Button label="กลับ" text severity="secondary" :disabled="added.length > 0" @click="step = 'lot'" />
+        <Button label="เสร็จแล้ว" icon="pi pi-flag" :severity="added.length ? 'primary' : 'secondary'" :disabled="!added.length" @click="step = 'done'" />
+      </template>
+      <Button v-else-if="step === 'done'" label="ปิด" icon="pi pi-check" @click="visible = false" />
+    </template>
+  </Dialog>
+</template>
+
+<style scoped lang="scss">
+.fd-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--surface-hover);
+
+  .pi {
+    color: var(--p-primary-color);
+  }
+}
+
+.fd-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--p-primary-color);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+:deep(.fd-big) {
+  font-size: 1.2rem;
+}
+
+.fd-lotbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--p-primary-500) 12%, transparent);
+}
+
+.fd-mini-grid {
+  max-height: 34vh;
+  overflow: auto;
+  padding: 0.25rem;
+}
+
+.fd-card {
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--surface-border);
+}
+
+.fd-done {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  > .pi {
+    font-size: 3rem;
+    color: #22c55e;
+  }
+}
+</style>
