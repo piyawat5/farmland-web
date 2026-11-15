@@ -58,6 +58,11 @@ onMounted(async () => {
   await farm.ensureLoaded()
   await load()
   if (route.query.action === 'plan' && farm.current) planOpen.value = true
+  // มาจากการ์ด "อาหารพออีกกี่รอบ" บนหน้าแรก → เปิดหน้าต่างซื้ออาหารชนิดนั้นเลย
+  if (route.query.action === 'buy') {
+    const it = items.value.find((i) => i.id === Number(route.query.item))
+    if (it) stock.value = { item: it, action: 'buy' }
+  }
   if (route.query.action) router.replace({ query: {} })
 })
 watch(() => farm.current?.id, load)

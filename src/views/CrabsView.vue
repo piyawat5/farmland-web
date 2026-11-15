@@ -65,7 +65,15 @@ onMounted(async () => {
     // มาจากงานแจ้งเตือน "ใส่ราคาล็อต" → กางล็อตนั้นให้เลย
     focusLotId.value = route.query.lot ? Number(route.query.lot) : null
     lotsOpen.value = true
-  } else if (action === 'sell' && farm.current) startSell()
+  } else if (action === 'sell' && farm.current) {
+    startSell()
+    // มาจากการ์ด "ปูพร้อมขาย" บนหน้าแรก → กรอง % ไว้ให้แล้ว
+    const pct = Number(route.query.pct)
+    if (pct) sellFilter.value = { type: null, minPct: pct }
+  }
+  // มาจากหน้าแรก / ประวัติปู → เปิดป๊อปอัปปูตัวนั้น
+  const crabQ = Number(route.query.crab)
+  if (crabQ) crabId.value = crabQ
   // มาจากหน้าบัญชี "เลือกปูบนผังใหม่" ให้ใบจอง
   const saleQ = Number(route.query.sale)
   if (saleQ) {
@@ -75,7 +83,7 @@ onMounted(async () => {
       toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
     }
   }
-  if (action || saleQ) router.replace({ query: {} })
+  if (action || saleQ || crabQ) router.replace({ query: {} })
 })
 
 watch(

@@ -1,4 +1,5 @@
-import type { WaterAdvice, WaterParam, WaterStatus } from '@/api/types'
+import type { WaterAdvice, WaterParam, WaterStatus, WaterSummary } from '@/api/types'
+import { relDay } from '@/lib/date'
 
 // ════════════════════════════════════════════════════════════════════
 //  น้ำ (P5)
@@ -126,4 +127,16 @@ export function bottleShades(color: string) {
     accent: light ? '#6b7280' : mix(color, 0, 0.35),
     stroke: light ? '#8b93a1' : null,
   }
+}
+
+/** สถานะน้ำแบบสั้น (แถบบนหน้ากล่องปู + การ์ดหน้าแรก): "✓ น้ำปกติ" / "⚠ Mg ต่ำ · pH สูง" — null = ระบบนี้ไม่ได้วัดค่าไหนเลย */
+export type WaterView = { tone: 'ok' | 'warn' | 'muted'; icon: string; text: string; sub: string; to: string }
+export function waterView(s: WaterSummary | null): WaterView | null {
+  if (!s || !s.params) return null
+  const rel = s.testedAt ? relDay(s.testedAt) : ''
+  const when = !rel ? '' : rel === 'วันนี้' || rel === 'เมื่อวาน' ? `วัด${rel}` : `วัด ${rel}`
+  if (s.missingTargets === s.params) return { tone: 'muted', icon: '💧', text: 'ตั้งเกณฑ์ค่าน้ำก่อน', sub: '', to: '/water?action=targets' }
+  if (!s.testedAt) return { tone: 'muted', icon: '💧', text: 'ยังไม่เคยวัดค่าน้ำ', sub: 'บันทึกเลย', to: '/water?action=record' }
+  if (s.off.length) return { tone: 'warn', icon: '⚠', text: s.off.map((o) => `${shortName(o)} ${STATUS_TEXT[o.status]}`).join(' · '), sub: when, to: '/water' }
+  return { tone: 'ok', icon: '✓', text: 'น้ำปกติ', sub: when, to: '/water' }
 }

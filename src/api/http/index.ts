@@ -82,6 +82,8 @@ export const httpApi: ApiClient = {
     addCheck: (id, input) => post(`/crabs/${id}/checks`, input),
     updateCheck: (checkId, input) => patch(`/crab-checks/${checkId}`, input),
     removeCheck: async (checkId) => (await http.delete(`/crab-checks/${checkId}`)).data,
+    history: (q) => get('/crabs/history', q),
+    compare: (systemId) => get('/crabs/compare', { systemId }),
   },
 
   eggAi: {
@@ -141,6 +143,7 @@ export const httpApi: ApiClient = {
     updateEntries: async (id, input) => {
       await patch(`/feed/rounds/${id}/entries`, input)
     },
+    analysis: (days) => get('/feed/analysis', days ? { days } : undefined),
     subscribe: subscribeFeeding,
   },
 

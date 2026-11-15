@@ -5,12 +5,15 @@ import type {
   CheckInput,
   Contact,
   CrabBox,
+  CrabCompare,
   CrabDetail,
+  CrabHistoryRow,
   CrabGrade,
   CrabSex,
   CrabStatus,
   CrabSystem,
   CrabType,
+  HistoryStatus,
   SaleStatus,
   SystemLayout,
 } from '../types'
@@ -53,6 +56,8 @@ type MCrab = {
   soldAt: string | null
   note: string | null
   deleted: boolean
+  /** วันที่ลบ (บันทึกผิด) — หน้าประวัติปู (P7) */
+  deletedAt?: string | null
   createdAt: string
 }
 
@@ -83,6 +88,12 @@ function assertNotHeld(c: MCrab, what: string) {
   if (!s) return
   const kind = s.status === 'DONE' ? 'ขายไปแล้วในใบที่' : 'จองไว้ในใบที่'
   throw new ApiError(`ปูตัวนี้${kind} ${s.no} — ${what}ไม่ได้ เอาออกจากใบก่อน`, 400)
+}
+
+/** ราคาที่ขายได้ของปู (ใบที่ขายแล้ว) — mock/sales.ts ตั้งค่านี้ · ใช้ในหน้าประวัติปู (P7) */
+let salePriceOf: (crabId: number) => number | null = () => null
+export function setSalePriceProvider(fn: (crabId: number) => number | null) {
+  salePriceOf = fn
 }
 
 /** รอบเช็คปูของระบบ — mock แจ้งเตือนตั้งค่านี้ (ไม่ import กลับ กัน import วน) */
@@ -216,6 +227,10 @@ function seed() {
   const dead0 = add(lot0, 1, 6, 'EGG', [290], [20], [0])
   dead0.status = 'DEAD'
   dead0.diedAt = daysAgo(45)
+  // รับปูผิดกล่อง แล้วลบทิ้ง (บันทึกผิด) — ซ่อนจากทุกหน้า ยกเว้นประวัติปู
+  const wrong = add(lot2, 2, 6, 'EGG', [250], [20], [0])
+  wrong.deleted = true
+  wrong.deletedAt = daysAgo(8, 11)
   allocate(lot0.id)
   allocate(lot1.id)
   allocate(lot2.id)
@@ -548,6 +563,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
       const c = findCrab(id)
       assertNotHeld(c, 'ลบ')
       c.deleted = true
+      c.deletedAt = new Date().toISOString()
       allocate(c.lotId)
     },
     addCheck: async (id, input) => {
@@ -576,6 +592,76 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
       const c = findCrab(k.crabId)
       allocate(c.lotId)
       return detail(c.id)
+    },
+    history: async (q) => {
+      await wait()
+      if (q.systemId) findSystem(q.systemId)
+      const text = q.q?.trim().toLowerCase()
+      const boxOf = (c: MCrab) => db.boxes.find((b) => b.id === c.boxId)
+      const statusOf = (c: MCrab): HistoryStatus => (c.deleted ? 'DELETED' : c.status)
+      const base = db.crabs.filter(
+        (c) =>
+          (!q.systemId || c.systemId === q.systemId) &&
+          (!q.type || c.type === q.type) &&
+          (!text || c.name.toLowerCase().includes(text) || boxOf(c)?.code === text.toUpperCase()),
+      )
+      const counts: Record<HistoryStatus, number> = { ALIVE: 0, SOLD: 0, DEAD: 0, DELETED: 0 }
+      for (const c of base) counts[statusOf(c)]++
+      const lotAt = (c: MCrab) => db.lots.find((l) => l.id === c.lotId)!.receivedAt
+      const rows = base.filter((c) => !q.status || statusOf(c) === q.status).sort((a, b) => lotAt(b).localeCompare(lotAt(a)) || a.id - b.id)
+      const skip = q.skip ?? 0
+      const take = q.take ?? 15
+      const items = rows.slice(skip, skip + take).map((c): CrabHistoryRow => {
+        const box = boxOf(c)
+        const sale = c.saleId ? saleOf(c.saleId) : null
+        return {
+          id: c.id,
+          name: c.name,
+          type: c.type,
+          status: statusOf(c),
+          systemId: c.systemId,
+          allocatedCost: c.allocatedCost,
+          ...lastOf(c.id),
+          diedAt: c.diedAt,
+          soldAt: c.soldAt,
+          deletedAt: c.deleted ? (c.deletedAt ?? c.createdAt) : null,
+          checks: db.checks.filter((k) => k.crabId === c.id).length,
+          box: box ? { code: box.code, side: box.side } : null,
+          lot: { id: c.lotId, receivedAt: lotAt(c) },
+          sale,
+          salePrice: c.status === 'SOLD' ? salePriceOf(c.id) : null,
+        }
+      })
+      return clone({ total: rows.length, counts, items })
+    },
+    compare: async (systemId) => {
+      await wait()
+      findSystem(systemId)
+      const sideOrder = (s?: BoxSide) => (s === 'BACK' ? 1 : 0)
+      return clone(
+        db.crabs
+          .filter((c) => c.systemId === systemId && c.status === 'ALIVE' && !c.deleted)
+          .map((c) => ({ c, box: db.boxes.find((b) => b.id === c.boxId), cs: checksOf(c.id).slice().reverse() }))
+          .filter((x) => x.cs.length >= 2)
+          .sort(
+            (a, b) =>
+              sideOrder(a.box?.side) - sideOrder(b.box?.side) || (a.box?.row ?? 999) - (b.box?.row ?? 999) || (a.box?.col ?? 999) - (b.box?.col ?? 999) || a.c.id - b.c.id,
+          )
+          .map(({ c, box, cs }): CrabCompare => {
+            const pick = (k: MCheck) => ({ id: k.id, checkedAt: k.checkedAt, weightG: k.weightG, pct: k.pct, photoUrl: k.photoUrl })
+            return {
+              id: c.id,
+              name: c.name,
+              type: c.type,
+              box: box ? { code: box.code, side: box.side } : null,
+              lotReceivedAt: db.lots.find((l) => l.id === c.lotId)!.receivedAt,
+              checks: cs.length,
+              first: pick(cs[0]),
+              prev: pick(cs[cs.length - 2]),
+              last: pick(cs[cs.length - 1]),
+            }
+          }),
+      )
     },
   },
 

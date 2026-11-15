@@ -9,11 +9,15 @@ import type {
   CheckInput,
   Contact,
   ContactType,
+  CrabCompare,
   CrabDetail,
+  CrabHistoryPage,
+  CrabHistoryQuery,
   CrabSystem,
   CreateCrabInput,
   EggEstimate,
   EntriesInput,
+  FeedAnalysis,
   FeedCurrent,
   FeedItem,
   FeedRoundDetail,
@@ -136,6 +140,10 @@ export interface ApiClient {
     /** "แก้รอบนี้" */
     updateCheck(checkId: number, input: CheckInput): Promise<CrabDetail>
     removeCheck(checkId: number): Promise<CrabDetail>
+    /** ประวัติปู (P7) แท็บ "ปูทั้งหมด" — แบ่งหน้า รวมปูที่ขาย/ตาย/ลบ */
+    history(q: CrabHistoryQuery): Promise<CrabHistoryPage>
+    /** ประวัติปู (P7) แท็บ "ก่อน-หลัง" — ปูที่ยังเลี้ยงอยู่ที่เช็ค ≥ 2 ครั้ง (เรียงตามผัง) */
+    compare(systemId: number): Promise<CrabCompare[]>
   }
 
   eggAi: {
@@ -185,6 +193,8 @@ export interface ApiClient {
     close(roundId: number): Promise<void>
     review(roundId: number, action: 'ok' | 'not_fed'): Promise<void>
     updateEntries(roundId: number, input: EntriesInput): Promise<void>
+    /** วิเคราะห์อาหาร (P7) ทั้งฟาร์ม ย้อนหลัง days วัน (30–730 · ค่าเริ่มต้น 180) */
+    analysis(days?: number): Promise<FeedAnalysis>
     /** ฟังการเปลี่ยนแปลงรอบให้อาหารจากเครื่องอื่น (คืนฟังก์ชันเลิกฟัง) — demo = ไม่มี */
     subscribe(systemId: number, onChange: () => void): () => void
   }

@@ -10,7 +10,7 @@
 - ของ v1 ที่ยกมาใช้ต่อได้ (ไม่ผูก Vuetify): `src/lib/village/*`, `lib/receipt.ts`, `lib/imageShare.ts`, `lib/imageMontage.ts`, `lib/realtime.ts`, `lib/token.ts`, interceptor ใน `lib/api.ts`, ไอคอนขวดใน `plugins/waterBottleIcons.ts`
 - ข้อความ UI ภาษาไทย ตัวหนังสือน้อย ปุ่มใหญ่ (≥44px) พื้นทึบ ไม่มีแอนิเมชันหนัก (ห้าม `backdrop-filter`)
 
-## โครงสร้าง v2 (P1–P6)
+## โครงสร้าง v2 (P1–P7)
 ```
 src/
   api/contract.ts      — interface ApiClient (หน้าเว็บเรียกผ่านตัวนี้เท่านั้น) — เพิ่มฟีเจอร์ = เพิ่มที่นี่ก่อน
@@ -81,6 +81,19 @@ src/
   components/ledger/   — EntryDialog (ลงเอง ปุ่มใหญ่ตามหมวด) · ElectricDialog (ตัวช่วยค่าไฟ)
   views/LedgerView.vue — เดือน ‹ › · แท็บ รายเดือน (กำไร + แยกหมวด + รายการรายวัน แตะไปต้นทาง) / กำไรรายล็อต / การขาย (ใบจอง + ใบในเดือน) · Excel (เดือน/ปี/เลือกวัน)
                           · ?tab=lots|sales · ?action=electric
+
+  # P7 หน้าแรก · วิเคราะห์อาหาร · ประวัติปู
+  lib/home.ts          — การ์ดทั้งหมด (HOME_CARDS) + แบบสำเร็จรูป 3 แบบ (เน้นงานวันนี้ / การขายและเงิน / การเลี้ยง) · จำใน uiPrefs.home
+                          { cards (ลำดับ = บนจอ · ไม่มี = ซ่อน), readyPct, weather } · การ์ดใหม่ (P8 ประกาศ) = เพิ่มที่นี่ + ใน HomeView CARD
+  views/HomeView.vue   — วนการ์ดตาม uiPrefs · ช่องที่การ์ดซ่อนตัวเอง (v-if เป็นเท็จ) ใช้ `.fd-home-slot:empty { display:none }` · จอ ≥1200px = 2 คอลัมน์
+  components/home/     — HomeCard (โครงการ์ด) · StartCard · TasksCard · WaterCard (ทุกระบบ) · FeedStockCard · ReadyCard / CheckDueCard (ผังของระบบที่เลือก
+                          ผ่าน useHomeGrid — 2 การ์ดโหลดผังครั้งเดียว) · ProfitCard (summarize ตัวเดียวกับหน้าบัญชี) · LotCostCard · AnalysisCard + AnalysisDialog
+                          · WeatherCard (Open-Meteo + ค้นชื่อ/GPS) · MenuCard · HomeLayoutDialog (แก้ในหน้าต่าง บันทึกครั้งเดียวตอนปิด)
+  lib/feedAnalysis.ts  — สำเนา backend lib/feedAnalysis.ts (pure) — แก้คู่กัน · lib/analysisText.ts — ผล → ประโยคไทย ("ปูที่กินหอยเป็นหลัก ไข่ขึ้นเร็วกว่า ~2%")
+  lib/weather.ts       — Open-Meteo forecast + geocoding (ฟรี ไม่ต้อง key) · จำผล 30 นาทีใน sessionStorage · weatherHint (ร้อน ≥35° / ฝน ≥80%)
+  views/HistoryView.vue — 2 แท็บ ของระบบที่เลือก: components/history/CompareTab (ก่อน-หลัง: รอบก่อน|ตอนรับเข้า · % ขึ้นมากสุด · แตะรูป = ตัวดูรูป 2 รูป)
+                          · AllCrabsTab (Paginator 15/30/50 จำใน localStorage · ชิปสถานะมีตัวเลข · ค้นชื่อ/กล่อง · ปูที่ลบแล้วเปิดได้แค่รูป) · ?tab=all
+  demo: mock/feed.ts สร้างประวัติให้อาหารย้อนหลัง 2 เดือน (แถว A หอย · B,D ปลา · C สลับ) ใช้เฉพาะ analysis · mock/farm.ts มีปูที่ลบแล้ว 1 ตัว (C7) ให้ประวัติปูมีแถว "ลบแล้ว"
 ```
 - ⚠️ **กล่องข้อความ ⚠ ต้องแทรกใต้ปุ่ม ไม่ลอยทับ** — ตอนทดสอบเคยลอยทับปุ่มสลับด้านหน้า/หลังจนกดไม่ได้
 - ⚠️ **overlay ซ้อน Dialog ต้องดัก Esc ที่ `window` capture phase แล้ว `stopPropagation`** — Dialog ของ PrimeVue ดัก Esc ที่ document ก่อน (เคยกด Esc ปิดรูปแล้วป๊อปอัปปูปิดตาม)
@@ -105,4 +118,9 @@ src/
 - จำค่าส่วนตัวของการขายใน `uiPrefs`: `salePrices` (ราคา/กก. ล่าสุดต่อชนิด = ค่าเริ่มต้นใบถัดไป) · `receiptName` (ชื่อร้านบนใบ ค่าเริ่มต้น = ชื่อผู้ใช้)
 - กำไรรายล็อตที่ยังขายไม่หมด = ตัวเลขชั่วคราว → สีเทา (ไม่แดง) · ขายหมดแล้วค่อยเขียว/แดง
 - ⚠️ Vite dev: เปิดหน้าที่ใช้ component PrimeVue ตัวใหม่ครั้งแรก (เช่น ToggleSwitch ในหน้าบัญชี) = "optimized dependencies changed. reloading" → demo รีเซ็ตกลางเทส · รันเทสรอบสอง/บน build จริงไม่เกิด
+- ลิงก์ลัดจากหน้าแรก (P7): `/crabs?crab=<id>` (เปิดป๊อปอัปปู) · `/crabs?action=sell&pct=80` (โหมดขายกรอง % ไว้) · `/feed?action=buy&item=<id>` (หน้าต่างซื้ออาหารชนิดนั้น)
+- ⚠️ **รายการเริ่มต้นใช้งานต้องเช็คป้าย ⚠ ด้วย `key` ไม่ใช่ `target`** — ป้ายคนละเรื่องชี้ปุ่มเดียวกันได้ (`feed_low` กับ `feed_stock_missing` ชี้ `feed-stock` ทั้งคู่) เคยทำให้ "ใส่จำนวนอาหาร" กลับเป็นยังไม่ทำทุกครั้งที่อาหารใกล้หมด
+- ⚠️ **ปุ่ม/ชิปที่เป็น `inline-flex` ตัดช่องว่างหน้าข้อความในลูกได้** (เจอ "A6เลย 14 วัน") → ใช้ `gap` แทนการเว้นวรรคในข้อความ
+- สีแถบ "กินหมด/กินน้อย/ไม่กิน" ในหน้าวิเคราะห์ = ชุดสีสถานะที่ผ่านเช็คตาบอดสี (#0ca30c / #fab219 / #d03b3b) — เขียว/ส้มเดิมของแอป (#22c55e/#f59e0b) แยกไม่ออกสำหรับคนตาบอดสีแดง-เขียว (ΔE 5.7) · ทุกแถบมีคำ + ตัวเลขข้างๆ เสมอ
+- ⚠️ เทส Playwright: `.fd-profit` มีทั้งการ์ดกำไรหน้าแรกและหน้าบัญชี → หลังกดเมนูต้อง `waitForURL` ก่อนอ่าน (เคยผ่านแบบหลอกเพราะอ่านจากหน้าแรกที่ยังไม่เปลี่ยน + หน้า lazy ที่โหลดค้างมาเปลี่ยนหน้าทีหลัง)
 - สั่งงาน: `npm run dev` (ตัวจริง ต่อ backend :3000) · `npm run dev:demo` · `npm run build` · `npm run build:demo` (→ `dist-demo/`)

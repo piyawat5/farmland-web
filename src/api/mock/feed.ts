@@ -2,6 +2,7 @@ import { ApiError, type ApiClient } from '../contract'
 import type { AttentionItem, EatResult, FeedCurrent, FeedForecast, FeedItem, FeedPattern, FeedRoundRow, PlanData, StockMove } from '../types'
 import { farmDb } from './farm'
 import { addDays, dayPlan, feedTimeOn, startOfDay, ymd, type DayOverride } from '@/lib/feedCycle'
+import { analyzeFeeding, type AnCheck, type AnEntry } from '@/lib/feedAnalysis'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo: อาหารปู — กติกาเดียวกับ backend services/feed/* (แก้ที่หนึ่งต้องแก้อีกที่)
@@ -121,6 +122,38 @@ function seed() {
     r.fedAt = r.dueAt
     closeRound(r, back === 1, back === 1 ? addDays(r.dueAt, 1) : new Date(+r.dueAt + 14 * 3600_000))
   }
+}
+
+/**
+ * วิเคราะห์อาหาร (P7): ประวัติให้อาหารย้อนหลัง 2 เดือนของฟาร์มตัวอย่าง (ก่อนแผนสลับปลา/หอยปัจจุบัน)
+ * ช่วงนั้นแบ่งกล่องทดลอง แถว A = หอยเป็นหลัก · แถว B, D = ปลาเป็นหลัก · แถว C = สลับ
+ * → demo สรุปได้ว่า "ปูที่กินหอยเป็นหลัก ไข่ขึ้นเร็วกว่า" (จาก % ไข่ที่เช็คจริงในฟาร์มตัวอย่าง)
+ * สร้างครั้งเดียว ใช้เฉพาะการวิเคราะห์ ไม่โชว์ในรายการรอบ
+ */
+let pastEntries: AnEntry[] | null = null
+function demoPastEntries(): AnEntry[] {
+  if (pastEntries) return pastEntries
+  const out: AnEntry[] = []
+  const [fish, shell] = fdb.items
+  if (!fish || !shell) return out
+  const today = startOfDay(new Date())
+  for (const c of farmDb.crabs) {
+    if (c.deleted) continue
+    const row = farmDb.boxes.find((b) => b.id === c.boxId)?.row ?? 0
+    const lot = farmDb.lots.find((l) => l.id === c.lotId)!
+    const inFarm = startOfDay(new Date(lot.receivedAt))
+    const left = c.soldAt ?? c.diedAt
+    for (let back = 62; back >= 7; back--) {
+      const day = addDays(today, -back)
+      if (day < inFarm || (left && day >= startOfDay(new Date(left)))) continue
+      const itemId = row === 0 ? shell.id : row === 2 ? (back % 2 ? fish.id : shell.id) : fish.id
+      const h = (c.id * 7 + back * 13) % 100
+      const result: EatResult = itemId === shell.id ? (h < 9 ? 'NONE' : h < 19 ? 'LITTLE' : 'ATE') : h < 3 ? 'NONE' : h < 7 ? 'LITTLE' : 'ATE'
+      out.push({ crabId: c.id, day: ymd(day), itemId, result })
+    }
+  }
+  pastEntries = out
+  return out
 }
 
 /** การซื้ออาหารที่ใส่ราคา — บัญชี (mock/sales.ts) อ่านไปลงเป็น "ต้นทุนปู: อาหาร" */
@@ -528,6 +561,26 @@ export const mockFeed: ApiClient['feed'] = {
       applyStock(id)
       r.reviewPending = false
     }
+  },
+  analysis: async (days = 180) => {
+    await wait(300)
+    seed()
+    const today = startOfDay(new Date())
+    const alive = (crabId: number) => farmDb.crabs.find((c) => c.id === crabId && !c.deleted)
+    const checks: AnCheck[] = farmDb.checks.flatMap((k) => (k.pct != null && alive(k.crabId)?.type === 'EGG' ? [{ crabId: k.crabId, day: ymd(new Date(k.checkedAt)), pct: k.pct }] : []))
+    const real: AnEntry[] = fdb.entries.flatMap((e) => {
+      const r = fdb.rounds.find((x) => x.id === e.roundId)
+      return r?.status === 'DONE' && e.itemId != null && alive(e.crabId) ? [{ crabId: e.crabId, day: r.feedDate, itemId: e.itemId, result: e.result }] : []
+    })
+    return clone(
+      analyzeFeeding({
+        from: ymd(addDays(today, -(days - 1))),
+        to: ymd(today),
+        items: fdb.items.map(({ id, name, emoji }) => ({ id, name, emoji })),
+        checks,
+        entries: [...demoPastEntries(), ...real],
+      }),
+    )
   },
   subscribe: () => () => undefined,
 }

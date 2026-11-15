@@ -1,6 +1,6 @@
 import { ApiError, type ApiClient } from '../contract'
 import type { CrabType, ElectricDevice, ElectricSetup, LedgerRow, LotProfit, ManualCat, SaleDetail, SaleItemInput, SaleRow, SaleStatus } from '../types'
-import { farmDb, farmMut, lastOf, setSaleProvider } from './farm'
+import { farmDb, farmMut, lastOf, setSalePriceProvider, setSaleProvider } from './farm'
 import { feedBuys } from './feed'
 import { boxLabel } from '@/lib/farm'
 import { CATEGORY_GROUP, addMonths, electricMonthly, monthKey, monthStart, monthsBetween, shareCosts, type Stay } from '@/lib/profit'
@@ -53,6 +53,9 @@ setSaleProvider((saleId) => {
   const s = sdb.sales.find((x) => x.id === saleId)
   return s ? { id: s.id, no: s.no, status: s.status, customer: customerName(s.customerId) } : null
 })
+
+// หน้าประวัติปู (P7): ปูที่ขายแล้วขายได้เท่าไร
+setSalePriceProvider((crabId) => sdb.sales.find((x) => x.status === 'DONE' && x.items.some((i) => i.crabId === crabId))?.items.find((i) => i.crabId === crabId)?.price ?? null)
 
 const crabOf = (id: number) => farmDb.crabs.find((c) => c.id === id && !c.deleted)
 function snapshot(crabId: number) {

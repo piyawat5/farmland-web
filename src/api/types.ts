@@ -853,3 +853,72 @@ export interface ElectricSetup {
   startMonth: string
   monthly: number
 }
+
+// ── P7 หน้าแรก: วิเคราะห์อาหาร · ประวัติปู ──
+
+/** GET /feed/analysis — รูปเดียวกับผลของ lib/feedAnalysis.ts (backend คิดด้วยกติกาเดียวกัน) */
+export type { FeedAnalysis, GrowthGroup, GrowthVerdict, EatStat, EatVerdict, AnItem } from '@/lib/feedAnalysis'
+
+/** สถานะในหน้าประวัติปู — DELETED = ลบเพราะบันทึกผิด */
+export type HistoryStatus = 'ALIVE' | 'SOLD' | 'DEAD' | 'DELETED'
+
+export interface CrabHistoryRow {
+  id: number
+  name: string
+  type: CrabType
+  status: HistoryStatus
+  systemId: number
+  allocatedCost: number | null
+  lastWeightG: number | null
+  lastPct: number | null
+  lastPhotoUrl: string | null
+  lastCheckedAt: string | null
+  diedAt: string | null
+  soldAt: string | null
+  deletedAt: string | null
+  /** จำนวนรอบเช็ค */
+  checks: number
+  box: { code: string; side: BoxSide } | null
+  lot: { id: number; receivedAt: string }
+  /** ใบที่ถือปูตัวนี้อยู่ (จองไว้ / ขายแล้ว) */
+  sale: { id: number; no: number; status: SaleStatus; customer: string | null } | null
+  /** ขายได้เท่าไร (ใบที่ขายแล้วเท่านั้น) */
+  salePrice: number | null
+}
+
+export interface CrabHistoryPage {
+  total: number
+  /** จำนวนแยกสถานะ (ตามชนิด/คำค้นที่กรองอยู่) — ตัวเลขบนชิป */
+  counts: Record<HistoryStatus, number>
+  items: CrabHistoryRow[]
+}
+
+export interface CrabHistoryQuery {
+  systemId?: number
+  status?: HistoryStatus
+  type?: CrabType
+  q?: string
+  skip?: number
+  take?: number
+}
+
+export interface CompareCheck {
+  id: number
+  checkedAt: string
+  weightG: number | null
+  pct: number | null
+  photoUrl: string | null
+}
+
+/** แท็บ "ก่อน-หลัง" — ปูที่ยังเลี้ยงอยู่ที่เช็คแล้ว ≥ 2 ครั้ง */
+export interface CrabCompare {
+  id: number
+  name: string
+  type: CrabType
+  box: { code: string; side: BoxSide } | null
+  lotReceivedAt: string
+  checks: number
+  first: CompareCheck
+  prev: CompareCheck
+  last: CompareCheck
+}
