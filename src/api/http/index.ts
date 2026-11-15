@@ -1,6 +1,6 @@
 import type { ApiClient } from '../contract'
 import { baseURL, http } from './client'
-import { subscribeFeeding } from './realtime'
+import { joinVillage, onVillageInbox, subscribeFeeding } from './realtime'
 
 // ตัวจริง — ยิง backend ตาม API.md
 const get = async <T>(url: string, params?: object) => (await http.get<T>(url, { params })).data
@@ -244,5 +244,42 @@ export const httpApi: ApiClient = {
   },
   learn: {
     videos: () => get('/learn/videos'),
+  },
+
+  // ── หมู่บ้านฟาร์ม (P9) ──
+  village: {
+    me: () => get('/village/me'),
+    setJoined: async (joined) => {
+      await put('/village/me/joined', { joined })
+    },
+    saveAvatar: (cfg) => put('/village/me/avatar', cfg),
+    users: () => get('/village/users'),
+    request: (ownerId, message) => post('/village/access', { ownerId, message: message || null }),
+    approve: async (id) => {
+      await post(`/village/access/${id}/approve`)
+    },
+    deny: async (id) => {
+      await post(`/village/access/${id}/deny`)
+    },
+    revoke: (id) => del(`/village/access/${id}`),
+    farm: (systemId) => get(`/village/farms/${systemId}`),
+    setOpen: async (systemId, open) => {
+      await patch(`/village/farms/${systemId}`, { villageOpen: open })
+    },
+    logbook: (systemId) => get(`/village/farms/${systemId}/logbook`),
+    saveDecor: (systemId, items) => put(`/village/farms/${systemId}/decor`, { items }),
+    letters: (systemId) => get(`/village/farms/${systemId}/letters`),
+    writeLetter: (systemId, input) => post(`/village/farms/${systemId}/letters`, input),
+    readAll: async (systemId) => {
+      await post(`/village/farms/${systemId}/letters/read-all`)
+    },
+    reply: async (id, reply) => {
+      await post(`/village/letters/${id}/reply`, { reply })
+    },
+    read: async (id) => {
+      await post(`/village/letters/${id}/read`)
+    },
+    removeLetter: (id) => del(`/village/letters/${id}`),
+    live: { join: joinVillage, onInbox: onVillageInbox },
   },
 }

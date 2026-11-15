@@ -7,10 +7,10 @@
 - โค้ด v1 (Vuetify) อยู่ที่ tag `v1-final` · บันทึกเดิมของ v1: [docs/v1-notes.md](./docs/v1-notes.md)
 - v2 **ไม่ใช้ Vuetify** → PrimeVue 4 (Aura) + Sakai layout + Tailwind + ฟอนต์ Kanit · ต้นแบบหน้าตา/sidebar: `D:/my-project/Frontend/vue-quest-web` (`src/layout/*`, `src/assets/layout/*`) แต่สีหลัก **teal** และเขียนเป็น **TypeScript**
 - build 2 แบบจากโค้ดชุดเดียว: ตัวจริง (`VITE_API_MODE=http`) / demo (`VITE_API_MODE=mock` ข้อมูลฟาร์มตัวอย่างในเครื่อง) — เพิ่ม mock คู่กับทุกฟีเจอร์
-- ของ v1 ที่ยกมาใช้ต่อได้ (ไม่ผูก Vuetify): `src/lib/village/*`, `lib/receipt.ts`, `lib/imageShare.ts`, `lib/imageMontage.ts`, `lib/realtime.ts`, `lib/token.ts`, interceptor ใน `lib/api.ts`, ไอคอนขวดใน `plugins/waterBottleIcons.ts`
+- ของ v1 ที่ยกมาใช้ต่อได้ (ไม่ผูก Vuetify — ยกมาครบแล้วใน P9): `src/lib/village/*`, `lib/receipt.ts`, `lib/imageShare.ts`, `lib/imageMontage.ts`, `lib/realtime.ts`, `lib/token.ts`, interceptor ใน `lib/api.ts`, ไอคอนขวดใน `plugins/waterBottleIcons.ts`
 - ข้อความ UI ภาษาไทย ตัวหนังสือน้อย ปุ่มใหญ่ (≥44px) พื้นทึบ ไม่มีแอนิเมชันหนัก (ห้าม `backdrop-filter`)
 
-## โครงสร้าง v2 (P1–P7)
+## โครงสร้าง v2 (P1–P9)
 ```
 src/
   api/contract.ts      — interface ApiClient (หน้าเว็บเรียกผ่านตัวนี้เท่านั้น) — เพิ่มฟีเจอร์ = เพิ่มที่นี่ก่อน
@@ -111,6 +111,21 @@ src/
   components/home/NewsCard.vue — การ์ด `news` (ประกาศทั่วไป · ✕ = ack · ไม่มี = ซ่อนตัวเอง) · lib/home.ts `known` + AUTO_ON: การ์ดใหม่เปิดให้คนที่จัดหน้าแรกไว้ก่อนมีการ์ดนั้น (ปิดเองแล้วไม่กลับมา)
   views/admin/         — AdminBugsView (ยังไม่อ่านขึ้นก่อน · ตอบ + สถานะทีเดียว · ข้อความสำเร็จรูป) · AdminIdeasView (สถานะ + ตอบ + แถบกำลังพัฒนา)
                           · AdminNewsView (ต้องรู้/ทั่วไป · ตั้งเวลา · นับคนรับทราบ · ให้เห็นอีกรอบ) · AdminLearnView (ลิงก์คลิปต่อเรื่อง) · เมนูหลังบ้านมีตัวเลขแดง unreadBugs/pendingIdeas
+
+  # P9 หมู่บ้านฟาร์ม (ย้ายจาก v1 Phase 23)
+  lib/village/         — catalog (ของตกแต่ง 205 ชิ้น SVG string) · avatarParts · mounts (16) · pets (16 + บอทเดินตาม) · walk (rAF + คีย์บอร์ด/D-pad)
+                          ยกจาก v1 แทบไม่แก้ · world.ts เขียนใหม่ใช้ side/row/col ของกล่อง v2 (ด้านหน้าก่อน เว้นทางเดิน แล้วด้านหลัง + ป้าย)
+                          · letters.ts (สติกเกอร์อารมณ์จดหมาย)
+  api/http/realtime.ts — WebSocket เส้นเดียว: ห้องรอบให้อาหาร (P4) + ห้องหมู่บ้าน `joinVillage()` (enter/move/emote/leave · onLive = ต่อติดไหม) + `onVillageInbox`
+                          · ต่อสายเฉพาะตอนมีคนฟัง · hello รอบที่ 2+ = ต่อกลับ → ส่ง `village.reconnected` ให้หน้าโหลดใหม่
+  api/mock/village.ts  — เพื่อนบ้าน 4 ฟาร์ม (ลุงสมปองเปิดให้ทุกคน · แม่ค้าปูนิ่มอนุญาตแล้ว · น้องเมย์ขอแล้วอนุญาตเองใน 2.5 วิ · พี่ต้นขอเข้าฟาร์มเรา)
+                          · ฟาร์มเราใช้ผังจริงจาก mock/farm · ฝากจดหมายฟาร์มคนอื่น = ตอบเองใน 5 วิ · live จำลองเพื่อนบ้าน 1 คนเดินตามผังจริง (ไม่ทะลุกล่อง)
+  stores/village.ts    — mine (`/village/me`) · joined · myAvatar (ไม่เคยตั้ง = สุ่มตาม id) · ล้างตอนออกจากระบบ
+  views/VillageView.vue — เข้าร่วม (การ์ดอธิบายว่าคนอื่นเห็นอะไร) · คำขอเข้าชม (⚠ village-requests) · จดหมาย/คำตอบใหม่ (⚠ village-mail) · สมุดรายชื่อ · คนที่อนุญาต · ออกจากหมู่บ้าน
+  views/VillageFarmView.vue — /village/farm/:id · แถบบน (ชิปเห็นกันสด · ขี่/ลง · จดหมาย · ตกแต่ง/บันทึก & ออก · เมนู ⋮) · สวิตช์เปิดให้ทุกคน (เจ้าของ)
+  components/village/  — FarmCanvas (โลก DOM+SVG ไม่ใช่ canvas — ทัวร์/คลิกใช้ได้) · DecorPalette (แผงลอย ไม่มีฉากมืด) · AvatarEditor · LetterDialog
+                          · FarmBoxDialog (ดูปูในกล่อง อ่านอย่างเดียว · เจ้าของมีปุ่มไปหน้ากล่องปู) · FarmBookDialog (สมุดฟาร์ม = ค่าน้ำ 10 ครั้ง) · DPad · FarmAvatar
+  lib/demo.ts          — `VITE_APP_URL` (เฉพาะ build เดโม) → ปุ่ม "สมัครใช้กับฟาร์มของคุณ" ในเมนู + ลิงก์ในป๊อปอัปต้อนรับ · ไม่ตั้ง = ไม่โชว์
 ```
 - ⚠️ **กล่องข้อความ ⚠ ต้องแทรกใต้ปุ่ม ไม่ลอยทับ** — ตอนทดสอบเคยลอยทับปุ่มสลับด้านหน้า/หลังจนกดไม่ได้
 - ⚠️ **overlay ซ้อน Dialog ต้องดัก Esc ที่ `window` capture phase แล้ว `stopPropagation`** — Dialog ของ PrimeVue ดัก Esc ที่ document ก่อน (เคยกด Esc ปิดรูปแล้วป๊อปอัปปูปิดตาม)
@@ -126,7 +141,7 @@ src/
 - งานจากแจ้งเตือนพาไปหน้าอื่นด้วย query: `/crabs?action=lots&lot=<id>` (กางล็อตนั้น) · เปลี่ยนระบบบนแถบบนให้ตรงกับงานก่อน `router.push`
 - `isCheckDue(c, everyDays)` — รอบเช็คมาจาก `grid.checkEveryDays` (แจ้งเตือน "เช็คเนื้อ/ไข่ปู") · null = ปิดอยู่ ไม่ขึ้น ⚠
 - หน้าต่างสร้างระบบมีตัวเดียวใน `AppLayout` เปิดผ่าน `farm.openSystemDialog(edit?)` · หน้าแรก "ทำเลย" ส่ง `/crabs?action=system|intake|lots`
-- router: `meta.public` / (ไม่มี = ล็อกอินพอ) / `meta.needsAccess` / `meta.admin` — เมนูที่ยังไม่ทำชี้ไป `ComingSoonView` (ฟังก์ชัน `soon()` ใน router) แทนที่ทีละเฟส
+- router: `meta.public` / (ไม่มี = ล็อกอินพอ) / `meta.needsAccess` / `meta.admin` — ทุกเมนูมีหน้าจริงครบแล้ว (P9 ลบ `ComingSoonView` + `soon()` ออก)
 - หน้ากล่องปูโหมดขาย (P6): `sellOn` + `sellPicked` (id ปู) + `CrabGrid :sell-marks` (เลือกแล้ว / จาง) · ปูในใบจองเลือกไม่ได้ (แตะ = บอกว่าจองให้ใคร) ยกเว้นตอนแก้ใบนั้นเอง (`editingSale`) · แถบล่างแทนปุ่มหลัก "เลือก N ตัว · x กก. [ถัดไป]" · SaleDialog `@saved` = ออกจากโหมดขาย (`@changed` อย่างเดียวยังอยู่ในโหมดขาย เช่น ใส่ราคาล็อตในหน้าต่าง) · `/crabs?action=sell` · `/crabs?sale=<id>` = เลือกปูบนผังใหม่ให้ใบจอง
 - ⚠️ **InputNumber ของ PrimeVue อัปเดต v-model ตอน blur/Enter เท่านั้น** — ยอดรวม/ปุ่มที่ `:disabled` ตามค่าที่พิมพ์ ต้องฟัง `@input="(e) => x = inputNum(e.value)"` ด้วย (`lib/format.ts`) · เทส Playwright ต้องใช้ `pressSequentially` (`fill` ไม่ยิงปุ่มกด → ค่าไม่เข้า)
 - ⚠️ **วาดรูปลง canvas: SVG ที่ไม่มี width/height + `drawImage` แบบตัดบางส่วน ขยายใหญ่ = ดำทั้งกรอบ (Chrome)** → `lib/receipt.ts` วาดรูปลงผืนของมันเองก่อนค่อยตัด (`rasterize`) · รูปเดโม SVG ใส่ width/height แล้ว · ไม่ใช้ html2canvas (สะดุดสี `color-mix` ของธีม)
@@ -146,3 +161,8 @@ src/
 - เมนูบัญชีมี "สอนใช้งาน" + "แจ้งปัญหาหน้านี้" (จำ path + ชื่อหน้าตอนกด) · เปิดจากหน้าชุมชน = หน้าก่อนหน้า (`router.options.history.state.back`)
 - ⚠️ เทส Playwright มือถือ: เมนูด้านซ้ายที่เปิดอยู่บังปุ่ม ☰ → ปิดเมนูด้วยการกดปุ่ม ☰ ซ้ำไม่ได้ (เช็ค `.layout-mobile-active` ก่อนเปิด) · Vite dev ที่ cache ใหม่ reload ทุกครั้งที่เจอ component PrimeVue ตัวใหม่ → เทสจริงให้เปิดทุกหน้าหนึ่งรอบก่อน (p8-warm.mjs)
 - สั่งงาน: `npm run dev` (ตัวจริง ต่อ backend :3000) · `npm run dev:demo` · `npm run build` · `npm run build:demo` (→ `dist-demo/`)
+- ⚠️ **หมู่บ้าน: สีของตัวละคร/สัตว์ถูกต่อเป็นสตริง SVG แล้ว `v-html` (ของคนอื่นด้วย)** → `normalizeAvatar`/`petSvg`/`mountSvg` รับแค่ `#rrggbb` (backend ตรวจด้วย ชั้นที่ 2) · ห้ามต่อข้อความที่ผู้ใช้พิมพ์ (ชื่อ/จดหมาย) ลง SVG — ใช้ `{{ }}` เท่านั้น
+- ⚠️ **SVG ใน catalog ของ v1 มี path เสีย `q--24` (ลบซ้อนลบ)** — สตริง `-${x}` เมื่อ x ติดลบ → Chrome ฟ้อง error ทุกครั้งที่วาด · แก้แล้ว 4 จุด · เพิ่มของใหม่ให้ใช้ `${-x}` · ตรวจทั้งแคตตาล็อกด้วยสคริปต์สร้าง SVG ทุกชิ้นแล้วหา `--`
+- หมู่บ้าน: กล้องวางตัวละครที่ 60% ของจอ (`CAM_Y`) + เกิด 2 ช่องใต้ชั้นวาง → เข้าฟาร์มแล้วเห็นแถวกล่องที่มีปูทันที (เดิมกึ่งกลาง = เห็นแค่ลานว่าง แถว A หลุดจอ) · แท่นสมุดฟาร์มอยู่ซ้ายจุดเกิด 2 ช่อง (4 ช่องหลุดจอมือถือ)
+- ⚠️ เทส Playwright หมู่บ้าน: เดโมรีเซ็ตทุกครั้งที่โหลดหน้าใหม่ → เปลี่ยนหน้าในแอปด้วย `__vue_app__.config.globalProperties.$router.push` (ห้าม goto/reload) · คลิกของในโลกด้วยเมาส์จริงที่จุดที่ `elementFromPoint` เจอ (ของอาจอยู่ใต้แถบบน/หลุดจอเพราะกล้องตามตัว) · รอฉากมืดของหน้าต่างที่เพิ่งปิดหายก่อนคลิกต่อ
+- ⚠️ แถวที่มีข้อความ + ปุ่ม (คำขอ/จดหมาย) บนมือถือ: ข้อความ `flex: 1 1 12rem` + ปุ่ม `margin-left:auto` ให้ขึ้นบรรทัดใหม่เอง — `flex-1 min-w-0` เฉย ๆ ถูกบีบจนเหลือคำละบรรทัด (เจอในภาพหน้าจอ)

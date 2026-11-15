@@ -1,4 +1,5 @@
 import { ApiError, type ApiClient } from '../contract'
+import { realSignupUrl } from '@/lib/demo'
 import type { Announcement, AttentionItem, BugComment, BugDetail, BugRow, Idea, IdeaPage, IdeaQuery, IdeaStatus } from '../types'
 
 // ════════════════════════════════════════════════════════════════════
@@ -131,7 +132,8 @@ const news: Announcement[] = [
     kind: 'MUST_READ',
     title: 'ยินดีต้อนรับสู่เดโม 🦀',
     body: 'นี่คือฟาร์มตัวอย่าง กดเล่นได้ทุกปุ่ม\nรีเฟรชหน้าเว็บเมื่อไร ข้อมูลกลับเป็นเหมือนเดิม\nอยากใช้กับฟาร์มของคุณ สมัครได้ที่ระบบตัวจริง',
-    linkUrl: null,
+    // ลิงก์ไปหน้าสมัครของระบบจริง (VITE_APP_URL ตอน build เดโม — ไม่ตั้ง = ไม่มีลิงก์)
+    linkUrl: realSignupUrl,
     startsAt: ago(0, 0),
     expiresAt: null,
     acked: false,

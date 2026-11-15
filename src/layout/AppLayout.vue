@@ -7,7 +7,9 @@ import UrgentPopup from '@/components/reminders/UrgentPopup.vue'
 import MustReadPopup from '@/components/community/MustReadPopup.vue'
 import BugReportDialog from '@/components/community/BugReportDialog.vue'
 import TourOverlay from '@/components/TourOverlay.vue'
+import { api } from '@/api'
 import { useNewsStore } from '@/stores/news'
+import { useAttentionStore } from '@/stores/attention'
 import { useRemindersStore } from '@/stores/reminders'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
@@ -32,6 +34,10 @@ onMounted(() => {
   void news.load(true).finally(() => reminders.start())
 })
 onBeforeUnmount(() => reminders.stop())
+// หมู่บ้าน (P9): มีคนขอเข้าชม / จดหมายใหม่ ระหว่างสายเปิดอยู่ → ⚠ ที่เมนูขึ้นทันที (ไม่ต้องรอเปลี่ยนหน้า)
+const attention = useAttentionStore()
+const offInbox = api.village.live?.onInbox(() => void attention.load())
+onBeforeUnmount(() => offInbox?.())
 const systemDialogOpen = computed({
   get: () => farm.systemDialog.open,
   set: (v: boolean) => (farm.systemDialog = { ...farm.systemDialog, open: v }),

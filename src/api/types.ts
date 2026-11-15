@@ -1074,3 +1074,155 @@ export interface SiteContent {
   nowBuilding: string | null
   videos: Record<string, string>
 }
+
+// ── หมู่บ้านฟาร์ม (P9) ───────────────────────────────────────────────
+export type Facing = 'u' | 'd' | 'l' | 'r'
+/** สิทธิ์ของ "เรา" ต่อฟาร์มของคนหนึ่ง */
+export type VillageAccessState = 'SELF' | 'APPROVED' | 'OPEN' | 'PENDING' | 'DENIED' | 'NONE'
+
+/** หน้าตาตัวละคร — ทุกค่าเป็นคีย์จาก lib/village/{avatarParts,mounts,pets}.ts · สีเป็น hex */
+export interface FarmAvatarConfig {
+  skin?: string
+  face?: string
+  hair?: string
+  hairColor?: string
+  shirt?: string
+  shirtColor?: string
+  pants?: string
+  pantsColor?: string
+  hat?: string | null
+  hatColor?: string
+  accessory?: string | null
+  mount?: string | null
+  mountColor?: string
+  /** ขึ้นหลังอยู่ไหม — แยกจาก mount เพื่อลงจากหลังโดยไม่ลืมว่าเลือกตัวไหน */
+  riding?: boolean
+  pet?: string | null
+  petColor?: string
+}
+
+/** ข้อมูลคนอื่นเท่าที่เห็นได้ (ไม่มีอีเมล) */
+export interface VillagePerson {
+  id: number
+  name: string | null
+  avatarUrl: string | null
+  farmAvatar: FarmAvatarConfig | null
+}
+
+export interface VillageUser extends VillagePerson {
+  systems: { id: number; name: string; villageOpen: boolean; canVisit: boolean }[]
+  access: VillageAccessState
+  accessId: number | null
+}
+
+export interface VillageRequest {
+  id: number
+  status: 'PENDING' | 'APPROVED'
+  message: string | null
+  requestedAt: string
+  visitor: VillagePerson
+}
+
+export interface MyVillage {
+  me: VillagePerson
+  joined: boolean
+  systems: { id: number; name: string; villageOpen: boolean }[]
+  /** คนขอเข้าชมฟาร์มเรา (รอตัดสิน) */
+  requests: VillageRequest[]
+  /** คนที่เราอนุญาตไว้ (ถอนได้) */
+  visitors: VillageRequest[]
+  /** คำขอของเราที่รอเจ้าของฟาร์ม */
+  outgoing: { id: number; ownerId: number; requestedAt: string }[]
+  /** จดหมายใหม่ในฟาร์มเรา */
+  letters: { id: number; systemId: number; systemName: string; body: string; mood: string | null; createdAt: string; author: VillagePerson }[]
+  /** เจ้าของฟาร์มตอบจดหมายของเราแล้ว */
+  replies: { id: number; systemId: number; systemName: string; body: string; reply: string; repliedAt: string; owner: VillagePerson }[]
+}
+
+/** ของตกแต่ง 1 ชิ้น — พิกัดเป็นช่องตาราง ไม่ใช่พิกเซล */
+export interface FarmDecorItem {
+  id?: number
+  kind: string
+  x: number
+  y: number
+  z: number
+  rot: 0 | 90 | 180 | 270
+  /** เปอร์เซ็นต์ 50–200 */
+  scale: number
+  flip: boolean
+  variant?: string | null
+}
+
+export interface FarmLetter {
+  id: number
+  x: number
+  y: number
+  body: string
+  mood: string | null
+  reply: string | null
+  repliedAt: string | null
+  readAt: string | null
+  createdAt: string
+  authorId: number
+  author: VillagePerson
+}
+
+/** ปู 1 ตัวเท่าที่แขกเห็น (ยืนดูกล่อง) — ไม่มีต้นทุน/ล็อต/ลูกค้า */
+export interface FarmCrab {
+  id: number
+  name: string
+  type: CrabType
+  cableTieColor: string | null
+  lastWeightG: number | null
+  lastPct: number | null
+  lastPhotoUrl: string | null
+  lastCheckedAt: string | null
+  /** เลี้ยงมากี่วัน (นับจากวันรับปูเข้าล็อต) */
+  days: number
+}
+
+export interface FarmBox {
+  id: number
+  side: BoxSide
+  row: number
+  col: number
+  code: string
+  crabs: FarmCrab[]
+}
+
+export interface FarmSnapshot {
+  system: { id: number; name: string; layout: SystemLayout; ownerId: number; villageOpen: boolean; owner: VillagePerson }
+  boxes: FarmBox[]
+  decor: FarmDecorItem[]
+  letters: FarmLetter[]
+  isOwner: boolean
+}
+
+export interface FarmLogbook {
+  params: { id: number; key: string | null; name: string; unit: string; color: string; min: number | null; max: number | null }[]
+  tests: { id: number; testedAt: string; values: { paramId: number; value: number; status: 'LOW' | 'HIGH' | 'OK' | 'NA' }[] }[]
+}
+
+/** ตัวละครคนอื่นที่อยู่ในฟาร์มตอนนี้ (WebSocket) */
+export interface PresenceUser {
+  userId: number
+  name: string | null
+  avatarUrl: string | null
+  farmAvatar: FarmAvatarConfig | null
+  x: number
+  y: number
+  f: Facing
+}
+
+/** เหตุการณ์จากห้องหมู่บ้าน (WebSocket) — ข้อความ "เคาะ" ให้ไปโหลดใหม่เอง */
+export type VillageEvent =
+  | { t: 'village.entered'; systemId: number; peers: PresenceUser[] }
+  | { t: 'village.join'; systemId: number; peer: PresenceUser }
+  | { t: 'village.leave'; systemId: number; userId: number }
+  | { t: 'village.move'; systemId: number; userId: number; x: number; y: number; f: Facing }
+  | { t: 'village.emote'; systemId: number; userId: number; emote: string }
+  | { t: 'village.letter'; systemId: number }
+  | { t: 'village.decor'; systemId: number }
+  | { t: 'village.kicked'; systemId: number }
+  /** ต่อสายใหม่ได้แล้ว (อาจพลาดอะไรไป → โหลดใหม่) */
+  | { t: 'village.reconnected' }

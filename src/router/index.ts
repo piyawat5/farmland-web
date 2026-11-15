@@ -19,18 +19,9 @@ declare module 'vue-router' {
     needsAccess?: boolean
     admin?: boolean
     title?: string
-    /** หน้าที่ยังไม่ได้สร้าง — บอกว่าจะมาในเฟสไหน */
-    phase?: string
     icon?: string
   }
 }
-
-const soon = (path: string, name: string, title: string, phase: string, icon: string): RouteRecordRaw => ({
-  path,
-  name,
-  component: () => import('@/views/ComingSoonView.vue'),
-  meta: { needsAccess: true, title, phase, icon },
-})
 
 const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { public: true, title: 'เข้าสู่ระบบ' } },
@@ -54,7 +45,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'reminders', name: 'reminders', component: () => import('@/views/RemindersView.vue'), meta: { needsAccess: true, title: 'แจ้งเตือน' } },
       { path: 'ledger', name: 'ledger', component: () => import('@/views/LedgerView.vue'), meta: { needsAccess: true, title: 'บัญชี' } },
       { path: 'history', name: 'history', component: () => import('@/views/HistoryView.vue'), meta: { needsAccess: true, title: 'ประวัติปู' } },
-      soon('village', 'village', 'หมู่บ้านฟาร์ม', 'P9', 'pi-map'),
+      { path: 'village', name: 'village', component: () => import('@/views/VillageView.vue'), meta: { needsAccess: true, title: 'หมู่บ้านฟาร์ม' } },
+      { path: 'village/farm/:systemId(\\d+)', name: 'village-farm', component: () => import('@/views/VillageFarmView.vue'), meta: { needsAccess: true, title: 'หมู่บ้านฟาร์ม' } },
       { path: 'learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { needsAccess: true, title: 'สอนใช้งาน' } },
       { path: 'community', name: 'community', component: () => import('@/views/CommunityView.vue'), meta: { needsAccess: true, title: 'ไอเดีย & แจ้งปัญหา' } },
 

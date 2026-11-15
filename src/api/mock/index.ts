@@ -6,6 +6,7 @@ import { feedAttention, mockFeed } from './feed'
 import { mockWater, waterAttention } from './water'
 import { mockSales } from './sales'
 import { communityAttention, mockCommunity } from './community'
+import { mockVillage, villageAttention } from './village'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo — ข้อมูลฟาร์มตัวอย่างในหน่วยความจำ (ไม่มี backend · รีเฟรชแล้วกลับเป็นค่าตั้งต้น)
@@ -66,7 +67,7 @@ const noAdmin = async (): Promise<never> => {
 }
 
 function attention(): AttentionItem[] {
-  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention(), ...waterAttention(), ...feedAttention(), ...communityAttention()]
+  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention(), ...waterAttention(), ...feedAttention(), ...communityAttention(), ...villageAttention()]
   if (!me.notifyEmail) {
     items.push({
       key: 'notify_email_missing',
@@ -178,4 +179,5 @@ export const mockApi: ApiClient = {
   },
 
   ...mockCommunity,
+  ...mockVillage,
 }

@@ -5,6 +5,8 @@ import { useAttentionStore } from '@/stores/attention'
 import { useAdminStore } from '@/stores/admin'
 import { useRemindersStore } from '@/stores/reminders'
 import { fmtDayShort } from '@/lib/date'
+import { api } from '@/api'
+import { realSignupUrl } from '@/lib/demo'
 import AppMenuItem from './AppMenuItem.vue'
 import { MENU, type BadgeKey } from './menu'
 
@@ -13,6 +15,8 @@ const attention = useAttentionStore()
 const admin = useAdminStore()
 const reminders = useRemindersStore()
 
+/** เดโม: ปุ่มไปสมัครระบบตัวจริง (ตั้ง VITE_APP_URL ตอน build เดโม) */
+const signupUrl = api.isDemo ? realSignupUrl : null
 const groups = computed(() => MENU.filter((g) => !g.adminOnly || auth.isAdmin))
 const badgeOf = (key?: BadgeKey) =>
   key === 'pendingSlips'
@@ -44,6 +48,9 @@ const planLine = computed(() => {
         <span>{{ planLine.text }}</span>
       </router-link>
     </li>
+    <li v-if="signupUrl" class="fd-demo-cta">
+      <a :href="signupUrl" target="_blank" rel="noopener"><span aria-hidden="true">🦀</span> สมัครใช้กับฟาร์มของคุณ <i class="pi pi-external-link" /></a>
+    </li>
     <li v-for="g in groups" :key="g.label" class="layout-root-menuitem">
       <div class="layout-menuitem-root-text">{{ g.label }}</div>
       <ul class="layout-submenu">
@@ -60,6 +67,17 @@ const planLine = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.fd-demo-cta a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--content-border-radius);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 600;
+}
 .fd-plan-line {
   margin: 0.75rem 0 0.25rem;
 

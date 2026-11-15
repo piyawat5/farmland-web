@@ -1,4 +1,14 @@
 import type {
+  Facing,
+  FarmAvatarConfig,
+  FarmDecorItem,
+  FarmLetter,
+  FarmLogbook,
+  FarmSnapshot,
+  MyVillage,
+  VillageEvent,
+  VillagePerson,
+  VillageUser,
   AdminAnnouncement,
   AdminBugPage,
   AdminOverview,
@@ -324,6 +334,45 @@ export interface ApiClient {
     /** { [เรื่องสอน]: ลิงก์คลิป } */
     videos(): Promise<Record<string, string>>
   }
+
+  // ── หมู่บ้านฟาร์ม (P9) ──
+  village: {
+    me(): Promise<MyVillage>
+    setJoined(joined: boolean): Promise<void>
+    saveAvatar(cfg: FarmAvatarConfig): Promise<VillagePerson>
+    /** สมุดรายชื่อ (ต้องเข้าร่วมก่อน — ไม่งั้น 403) */
+    users(): Promise<VillageUser[]>
+    request(ownerId: number, message?: string | null): Promise<{ alreadyApproved: boolean }>
+    approve(id: number): Promise<void>
+    deny(id: number): Promise<void>
+    /** ถอนสิทธิ์ (เจ้าของ) / ยกเลิกคำขอ (ผู้ขอ) */
+    revoke(id: number): Promise<void>
+    farm(systemId: number): Promise<FarmSnapshot>
+    setOpen(systemId: number, open: boolean): Promise<void>
+    logbook(systemId: number): Promise<FarmLogbook>
+    saveDecor(systemId: number, items: FarmDecorItem[]): Promise<FarmDecorItem[]>
+    letters(systemId: number): Promise<FarmLetter[]>
+    writeLetter(systemId: number, input: { x: number; y: number; body: string; mood?: string | null }): Promise<FarmLetter>
+    readAll(systemId: number): Promise<void>
+    reply(letterId: number, reply: string): Promise<void>
+    /** เจ้าของเปิดอ่านจดหมาย / ผู้เขียนเปิดดูคำตอบ */
+    read(letterId: number): Promise<void>
+    removeLetter(letterId: number): Promise<void>
+    /** ห้องเดินเล่นแบบเห็นกัน (WebSocket) — null = เดโม (เดินคนเดียว) */
+    live: VillageLive | null
+  }
+}
+
+export interface VillageRoom {
+  move(x: number, y: number, f: Facing): void
+  emote(emote: string): void
+  leave(): void
+}
+
+export interface VillageLive {
+  join(systemId: number, start: { x: number; y: number; f: Facing }, onEvent: (e: VillageEvent) => void, onLive: (live: boolean) => void): VillageRoom
+  /** มีคนขอเข้าชม / จดหมายใหม่ — คืนฟังก์ชันเลิกฟัง */
+  onInbox(fn: () => void): () => void
 }
 
 /** error ที่หน้าเว็บโชว์ได้ทันที (ข้อความภาษาไทยจาก backend หรือจาก mock) */

@@ -7,6 +7,7 @@ const tiles = [
   { label: 'แจ้งเตือน', icon: 'pi-bell', to: '/reminders', color: '#dc2626' },
   { label: 'บัญชี', icon: 'pi-wallet', to: '/ledger', color: '#16a34a' },
   { label: 'ประวัติปู', icon: 'pi-history', to: '/history', color: '#7c3aed' },
+  { label: 'หมู่บ้านฟาร์ม', icon: 'pi-map', to: '/village', color: '#65a30d' },
   { label: 'สอนใช้งาน', icon: 'pi-graduation-cap', to: '/learn', color: '#0891b2' },
   { label: 'ไอเดีย & แจ้งปัญหา', icon: 'pi-lightbulb', to: '/community', color: '#ca8a04' },
 ]

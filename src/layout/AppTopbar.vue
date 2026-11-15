@@ -9,6 +9,7 @@ import { useRemindersStore } from '@/stores/reminders'
 import { useNewsStore } from '@/stores/news'
 import { openBugReport } from '@/lib/community'
 import { finishTour } from '@/lib/tour'
+import { useVillageStore } from '@/stores/village'
 import SystemSwitcher from '@/components/farm/SystemSwitcher.vue'
 import { useAppTheme } from '@/lib/theme'
 import { THEME_FAMILIES } from '@/theme/families'
@@ -20,6 +21,7 @@ const attention = useAttentionStore()
 const router = useRouter()
 const route = useRoute()
 const news = useNewsStore()
+const village = useVillageStore()
 const theme = useAppTheme()
 const farm = useFarmStore()
 const reminders = useRemindersStore()
@@ -48,6 +50,7 @@ async function logout() {
   farm.clear()
   reminders.clear()
   news.clear()
+  village.clear()
   finishTour(false)
   router.replace('/login')
 }

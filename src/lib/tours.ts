@@ -117,6 +117,22 @@ export const TOURS: TourTopic[] = [
       { el: '[data-tour="ledger-excel"]', title: 'Excel', text: 'ดาวน์โหลดบัญชีรายเดือน/รายปี/เลือกวันเป็นไฟล์ Excel' },
     ],
   },
+  {
+    key: 'village',
+    icon: '🏡',
+    title: 'หมู่บ้านฟาร์ม',
+    desc: 'เดินเยี่ยมฟาร์มเพื่อน ฝากจดหมาย แต่งฟาร์ม',
+    steps: [
+      {
+        to: '/village',
+        el: ['[data-tour="village-directory"]', '[data-tour="village-join"]'],
+        title: 'เพื่อนบ้าน',
+        text: 'กด "เข้าร่วม" ก่อน แล้วจะเห็นเพื่อนบ้าน · ฟาร์มไหนยังเข้าไม่ได้ กด "ขอเข้าชม" แล้วรอเจ้าของอนุญาต',
+      },
+      { el: '[data-tour="village-avatar"]', title: 'แต่งตัวละคร', text: 'เลือกหน้า ผม เสื้อ หมวก สัตว์ขี่ (เดินเร็วขึ้น 2 เท่า) และสัตว์เลี้ยงที่เดินตาม' },
+      { el: '[data-tour="village-myfarm"]', title: 'ฟาร์มของฉัน', text: 'เดินในฟาร์มตัวเอง · กด "ตกแต่ง" วางต้นไม้ ถังกรอง ฯลฯ · ใครฝากจดหมายไว้จะเห็นหมุดสีส้ม', missing: NO_SYSTEM },
+    ],
+  },
 ]
 
 export const tourOf = (key: string) => TOURS.find((t) => t.key === key) ?? null
