@@ -45,11 +45,11 @@ const greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'ส
 type Step = { key: string; label: string; done: boolean; to?: string; target?: string; soon?: boolean }
 
 const has = (target: string) => attention.byTarget.has(target)
-// ลำดับตามแผน v2 (ข้อ 4): ระบบปู → ค่าน้ำ → แผนให้อาหาร → สต็อกอาหาร → ล็อตแรก → อีเมล (ค่าน้ำมาใน P5)
+// ลำดับตามแผน v2 (ข้อ 4): ระบบปู → ค่าน้ำ → แผนให้อาหาร → สต็อกอาหาร → ล็อตแรก → อีเมล
 const steps = computed<Step[]>(() => [
   { key: 'account', label: 'สมัครและเปิดใช้งาน', done: true },
   { key: 'system', label: 'สร้างระบบปู', done: !has('crabs-add-system'), to: '/crabs?action=system', target: 'crabs-add-system' },
-  { key: 'water', label: 'ตั้งค่าน้ำที่ต้องการ', done: false, soon: true },
+  { key: 'water', label: 'ตั้งเกณฑ์ค่าน้ำ', done: !has('crabs-add-system') && !has('water-targets'), to: '/water?action=targets', target: 'water-targets' },
   { key: 'feed', label: 'ตั้งแผนให้อาหาร', done: !has('crabs-add-system') && !has('feed-plan'), to: '/feed?action=plan', target: 'feed-plan' },
   { key: 'stock', label: 'ใส่จำนวนอาหารที่มี', done: !has('crabs-add-system') && !has('feed-stock'), to: '/feed', target: 'feed-stock' },
   {

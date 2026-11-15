@@ -88,12 +88,12 @@ export function kindAction(kind: ReminderKind): { label: string; to: string } | 
       return { label: 'ไปให้อาหาร', to: '/crabs?action=feed' }
     case 'FEED_LOW':
       return { label: 'ซื้อเพิ่ม', to: '/feed' }
-    // วัดค่าน้ำ (P5) จะพาไปหน้าน้ำเมื่อหน้านั้นพร้อม
+    case 'WATER_TEST':
+      return { label: 'บันทึกค่าน้ำ', to: '/water?action=record' }
     default:
       return null
   }
 }
 
-/** ข้อความเรื่องเริ่มต้นที่ยังไม่มีหน้าให้ทำ (บอกผู้ใช้ตรงๆ ว่าตอนนี้ต้องกดเสร็จเอง) */
-export const kindNote = (kind: ReminderKind): string | null =>
-  kind === 'WATER_TEST' ? 'หน้า "น้ำ" กำลังมา — ตอนนี้วัดเสร็จแล้วกด "เสร็จแล้ว" ไปก่อน' : null
+/** ข้อความเสริมบนการ์ดงาน */
+export const kindNote = (kind: ReminderKind): string | null => (kind === 'WATER_TEST' ? 'บันทึกค่าน้ำแล้วงานนี้ปิดเอง' : null)

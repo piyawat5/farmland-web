@@ -56,11 +56,39 @@ const LETTER_TH: Record<string, string> = {
   N: 'เอ็น', O: 'โอ', P: 'พี', Q: 'คิว', R: 'อาร์', S: 'เอส', T: 'ที', U: 'ยู', V: 'วี', W: 'ดับเบิลยู', X: 'เอ็กซ์', Y: 'วาย', Z: 'แซด',
 }
 
-/** "A12" → "เอ 12" (เครื่องอ่านตัวเลขไทยได้เอง แต่ตัวอักษรอังกฤษบางเครื่องอ่านเพี้ยน) */
+const DIGIT_TH = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า']
+const PLACE_TH = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน']
+
+/** 21 → "ยี่สิบเอ็ด" (เขียนเป็นคำเอง เครื่องจะได้ไม่เว้นจังหวะตรงตัวเลข) */
+export function thaiNumber(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n >= 1_000_000) return String(n)
+  if (n === 0) return DIGIT_TH[0]
+  const ds = String(n).split('').map(Number)
+  let out = ''
+  ds.forEach((d, i) => {
+    const place = ds.length - 1 - i
+    if (d === 0) return
+    if (place === 1) out += d === 1 ? 'สิบ' : d === 2 ? 'ยี่สิบ' : `${DIGIT_TH[d]}สิบ`
+    else if (place === 0) out += d === 1 && n > 10 ? 'เอ็ด' : DIGIT_TH[d]
+    else out += DIGIT_TH[d] + PLACE_TH[place]
+  })
+  return out
+}
+
+/** "A12" → "เอ สิบสอง" (ตัวอักษรอังกฤษบางเครื่องอ่านเพี้ยน · ผู้ใช้เลือกแบบนี้ 2026-11-15) */
 export function speakCode(code: string): string {
   const m = /^([A-Z]+)(\d+)$/.exec(code)
   if (!m) return code
-  return `${m[1].split('').map((c) => LETTER_TH[c] ?? c).join(' ')} ${m[2]}`
+  return `${m[1].split('').map((c) => LETTER_TH[c] ?? c).join(' ')} ${thaiNumber(Number(m[2]))}`
+}
+
+/** ใช้พูด: "หอย", 1 → "หอยหนึ่งชิ้น" · 0.5 → "หอยครึ่งชิ้น" · 1.5 → "หอยหนึ่งชิ้นครึ่ง" — ติดกันไม่มีเว้นวรรค (เว้นวรรค = เครื่องหยุดจังหวะ) */
+export function speakFood(name: string, n: number, unit = 'ชิ้น'): string {
+  const whole = Math.floor(n)
+  const frac = Math.round((n - whole) * 10) / 10
+  if (frac === 0) return `${name}${thaiNumber(whole)}${unit}`
+  if (frac === 0.5) return whole ? `${name}${thaiNumber(whole)}${unit}ครึ่ง` : `${name}ครึ่ง${unit}`
+  return `${name}${thaiNumber(whole)}จุด${thaiNumber(frac * 10)}${unit}`
 }
 
 /** แตะกล่องบนผังเพื่อ: ดูปู (ปกติ) · บันทึกการกิน · แบ่งอาหาร */
@@ -75,7 +103,7 @@ export type VoiceStop = {
   crabNames: string[]
   /** "🐟 ปลา 1 ชิ้น" */
   food: string
-  /** "ปลา 1 ชิ้น" (ไม่มีอีโมจิ ใช้พูด) */
+  /** "ปลาหนึ่งชิ้น" (ใช้พูด — ไม่มีอีโมจิ ไม่มีเว้นวรรค) */
   foodSpeak: string
   /** "รอบก่อนกินน้อย" */
   note: string

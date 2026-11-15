@@ -1,0 +1,129 @@
+import type { WaterAdvice, WaterParam, WaterStatus } from '@/api/types'
+
+// ════════════════════════════════════════════════════════════════════
+//  น้ำ (P5)
+//  ส่วนบน = กติกา ⚠️ สำเนาของ backend src/lib/water.ts (demo คำนวณเหมือนกัน) — แก้ที่หนึ่งต้องแก้อีกที่
+//  ส่วนล่าง = ข้อความ/สีที่ใช้แสดงผล
+// ════════════════════════════════════════════════════════════════════
+
+export type WaterWhenT = 'LOW' | 'HIGH'
+export type WaterDoT = 'DOSE' | 'WARN' | 'RETEST'
+
+/** เทียบค่ากับเกณฑ์ — ไม่มีเกณฑ์ทั้งคู่ = NA (แสดงค่าเฉยๆ) */
+export function statusOf(value: number, min: number | null, max: number | null): WaterStatus {
+  if (min == null && max == null) return 'NA'
+  if (min != null && value < min) return 'LOW'
+  if (max != null && value > max) return 'HIGH'
+  return 'OK'
+}
+
+/** ปัดจำนวนที่ต้องใส่ให้ตวงได้จริง: ≥ 10 = จำนวนเต็ม · น้อยกว่านั้น = ทีละครึ่ง (อย่างน้อยครึ่ง) */
+export function roundDose(x: number): number {
+  if (!(x > 0)) return 0
+  if (x >= 10) return Math.round(x)
+  return Math.max(0.5, Math.round(x * 2) / 2)
+}
+
+/** จำนวนสารที่ต้องใส่ — ต่ำ → ดันขึ้นถึงสูงสุด · สูง → ลดลงถึงต่ำสุด · ไม่ได้ใส่ค่าที่ขึ้น = ใส่เท่า amount */
+export function doseFor(
+  value: number,
+  min: number | null,
+  max: number | null,
+  rule: { when: WaterWhenT; amount: number | null; effect: number | null },
+): number | null {
+  if (!rule.amount || rule.amount <= 0) return null
+  if (!rule.effect || rule.effect <= 0) return rule.amount
+  const target = rule.when === 'LOW' ? (max ?? min) : (min ?? max)
+  if (target == null) return rule.amount
+  const gap = Math.abs(target - value)
+  return roundDose(gap / (rule.effect / rule.amount))
+}
+
+/** 1250 → "1,250" · 0.250 → "0.25" */
+export function fmtNum(n: number): string {
+  return n.toLocaleString('en-US', { maximumFractionDigits: 3 })
+}
+
+/** จำนวนที่ใส่: 0.5 → "ครึ่ง" */
+export const fmtAmount = (n: number) => (n === 0.5 ? 'ครึ่ง' : fmtNum(n))
+
+/** ข้อความคำแนะนำ */
+export function adviceLabel(a: { action: WaterDoT | null; substanceName: string | null; amount: number | null; unit: string | null; note: string | null }): string {
+  if (a.action === 'DOSE') {
+    const what = `ใส่${a.substanceName ?? 'สาร'}`
+    const qty = a.amount != null ? ` ${fmtAmount(a.amount)} ${a.unit ?? ''}`.trimEnd() : ''
+    return `${what}${qty}${a.note ? ` · ${a.note}` : ''}`
+  }
+  if (a.action === 'RETEST') return `วัดซ้ำพรุ่งนี้${a.note ? ` · ${a.note}` : ''}`
+  if (a.action === 'WARN') return a.note || 'จัดการให้ค่ากลับเข้าเกณฑ์'
+  return ''
+}
+
+export const DOSE_UNITS = ['ช้อนชา', 'ช้อนแกง', 'แก้ว', 'กรัม', 'มล.', 'ขวด', 'ซอง']
+
+// ── แสดงผล ──────────────────────────────────────────────────────────
+
+/** หน่วยที่ชุดทดสอบใช้บ่อย (เลือกเป็นชิป หรือพิมพ์เอง) */
+export const PARAM_UNITS = ['หยด', 'ppm', 'mg/L', 'ppt', 'dKH']
+
+/** สีขวดให้เลือกตอนเพิ่มค่าที่วัดเอง */
+export const BOTTLE_COLORS = ['#1976d2', '#0891b2', '#16a34a', '#65a30d', '#f59e0b', '#ea580c', '#dc2626', '#db2777', '#8b5cf6', '#6d28d9', '#6b7280', '#fafafa']
+
+const ABBR: Record<string, string> = { PH: 'pH', ALK: 'อัลคาไลน์', MG: 'Mg', CA: 'Ca', SAL: 'ความเค็ม', NH3: 'แอมโมเนีย', NO2: 'ไนไตรท์', K: 'K' }
+const DEFAULT_NAME: Record<string, string> = {
+  PH: 'pH',
+  ALK: 'อัลคาไลน์',
+  MG: 'แมกนีเซียม',
+  CA: 'แคลเซียม',
+  SAL: 'ความเค็ม',
+  NH3: 'แอมโมเนีย',
+  NO2: 'ไนไตรท์',
+  K: 'โพแทสเซียม',
+}
+
+/** ชื่อสั้นบนแถบสถานะ: "Mg ต่ำ" — เปลี่ยนชื่อเองแล้ว = ใช้ชื่อที่ตั้ง */
+export const shortName = (p: { key: string | null; name: string }) => (p.key && DEFAULT_NAME[p.key] === p.name ? ABBR[p.key] : p.name)
+
+/** ตัวอย่างเกณฑ์ที่หน่วยเหมือนกันทุกชุดทดสอบ (ช่องว่างแสดงเป็นตัวอย่างจางๆ) */
+export const TARGET_HINT: Record<string, { min: string; max: string }> = {
+  PH: { min: '7.8', max: '8.3' },
+  SAL: { min: '15', max: '25' },
+  NH3: { min: '', max: '0.25' },
+  NO2: { min: '', max: '0.5' },
+}
+
+export const STATUS_TEXT: Record<WaterStatus, string> = { LOW: 'ต่ำ', HIGH: 'สูง', OK: 'ปกติ', NA: 'ยังไม่ตั้งเกณฑ์' }
+
+export function rangeText(p: Pick<WaterParam, 'min' | 'max' | 'unit'>): string {
+  const u = p.unit ? ` ${p.unit}` : ''
+  if (p.min != null && p.max != null) return `${fmtNum(p.min)}–${fmtNum(p.max)}${u}`
+  if (p.min != null) return `≥ ${fmtNum(p.min)}${u}`
+  if (p.max != null) return `≤ ${fmtNum(p.max)}${u}`
+  return 'ยังไม่ตั้งเกณฑ์'
+}
+
+export const hasTarget = (p: Pick<WaterParam, 'min' | 'max'>) => p.min != null || p.max != null
+
+/** "Mg ต่ำ (22 หยด · เกณฑ์ 24–30)" */
+export function offText(p: WaterParam, value: number, status: WaterStatus): string {
+  return `${shortName(p)} ${STATUS_TEXT[status]} (${fmtNum(value)}${p.unit ? ` ${p.unit}` : ''} · เกณฑ์ ${rangeText({ ...p, unit: '' })})`
+}
+
+/** ข้อที่ยังต้องทำ — "วัดซ้ำพรุ่งนี้" ไม่นับ (ไปอยู่ที่แจ้งเตือนแล้ว) */
+export const isPending = (a: Pick<WaterAdvice, 'done' | 'action'>) => !a.done && a.action !== 'RETEST'
+
+// ── สีขวด (ฝาเข้ม + ฉลากโทนอ่อน) ──
+function mix(hex: string, to: number, t: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * t))
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+}
+export function bottleShades(color: string) {
+  const light = parseInt(color.slice(1, 3), 16) + parseInt(color.slice(3, 5), 16) + parseInt(color.slice(5, 7), 16) > 690
+  return {
+    body: color,
+    label: light ? '#e7e9ec' : mix(color, 255, 0.85),
+    accent: light ? '#6b7280' : mix(color, 0, 0.35),
+    stroke: light ? '#8b93a1' : null,
+  }
+}

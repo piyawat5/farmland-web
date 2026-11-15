@@ -20,6 +20,11 @@ import type {
   FeedRoundRow,
   PlanData,
   FeedPlanInput,
+  WaterParamInput,
+  WaterRuleInput,
+  WaterState,
+  WaterSummary,
+  WaterTestRow,
   StockMove,
   GrantInput,
   LotDetail,
@@ -173,6 +178,29 @@ export interface ApiClient {
     updateEntries(roundId: number, input: EntriesInput): Promise<void>
     /** ฟังการเปลี่ยนแปลงรอบให้อาหารจากเครื่องอื่น (คืนฟังก์ชันเลิกฟัง) — demo = ไม่มี */
     subscribe(systemId: number, onChange: () => void): () => void
+  }
+
+  // ── น้ำ (P5) ──
+  water: {
+    state(systemId: number): Promise<WaterState>
+    /** แถบสถานะน้ำบนหน้ากล่องปู */
+    summary(systemId: number): Promise<WaterSummary>
+    tests(systemId: number, opts?: { take?: number; before?: string }): Promise<WaterTestRow[]>
+    /** บันทึกผลวัด → คำแนะนำทันที (งาน "วัดค่าน้ำ" ปิดเอง) */
+    record(input: { systemId: number; testedAt?: string; note?: string | null; values: { paramId: number; value: number }[] }): Promise<WaterState & { testId: number }>
+    /** values: null = ลบค่านั้นออกจากผลวัด */
+    updateTest(id: number, input: { testedAt?: string; note?: string | null; values?: { paramId: number; value: number | null }[] }): Promise<void>
+    deleteTest(id: number): Promise<void>
+    addParam(input: { systemId: number; name: string; unit?: string; color: string; min?: number | null; max?: number | null }): Promise<{ id: number }>
+    updateParam(id: number, input: WaterParamInput): Promise<void>
+    /** ตั้งเกณฑ์ทีเดียวทุกค่า (active:false = ไม่ได้วัดค่านี้) */
+    saveTargets(input: { systemId: number; items: { id: number; min: number | null; max: number | null; unit?: string; active: boolean }[] }): Promise<WaterState>
+    saveRule(paramId: number, when: 'LOW' | 'HIGH', input: WaterRuleInput): Promise<void>
+    deleteRule(paramId: number, when: 'LOW' | 'HIGH'): Promise<void>
+    addSubstance(name: string): Promise<{ id: number }>
+    /** "ใส่แล้ว ✓" / "รับทราบ ✓" — amount = ใส่จริงเท่าไร (ไม่ส่ง = ตามที่แนะนำ) */
+    act(input: { testId: number; paramId: number; amount?: number | null }): Promise<void>
+    undoAct(actionId: number): Promise<void>
   }
 
   admin: {

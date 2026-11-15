@@ -607,3 +607,110 @@ export interface FeedRoundDetail {
   reviewPending: boolean
   entries: (FeedEntry & { crabName: string; boxCode: string | null; side: BoxSide | null })[]
 }
+
+// ════════════════════════════════════════════════════════════════════
+//  น้ำ (P5)
+// ════════════════════════════════════════════════════════════════════
+
+export type WaterStatus = 'LOW' | 'HIGH' | 'OK' | 'NA'
+export type WaterWhen = 'LOW' | 'HIGH'
+/** DOSE = ใส่สาร (คำนวณจำนวนให้) · WARN = แค่เตือน · RETEST = วัดซ้ำพรุ่งนี้ */
+export type WaterDo = 'DOSE' | 'WARN' | 'RETEST'
+
+export interface WaterRule {
+  when: WaterWhen
+  action: WaterDo
+  substanceId: number | null
+  /** "ใส่ [1] [ช้อน]" */
+  amount: number | null
+  doseUnit: string | null
+  /** "ค่าจะขึ้น/ลง [2]" ต่อ amount — null = ใส่เท่า amount ทุกครั้ง */
+  effect: number | null
+  note: string | null
+}
+
+export interface WaterParam {
+  id: number
+  /** ค่าเริ่มต้น: PH ALK MG CA SAL NH3 NO2 K — null = เพิ่มเอง */
+  key: string | null
+  name: string
+  unit: string
+  color: string
+  min: number | null
+  max: number | null
+  /** false = ไม่ได้วัดค่านี้ (ซ่อน) */
+  active: boolean
+  sortOrder: number
+  rules: WaterRule[]
+}
+
+export interface WaterLatest {
+  paramId: number
+  value: number
+  testedAt: string
+  testId: number
+  /** ค่าเดิม — ผลวัดครั้งล่าสุดไม่ได้วัดค่านี้ */
+  stale: boolean
+  status: WaterStatus
+}
+
+export interface WaterAdvice {
+  paramId: number
+  testId: number
+  when: WaterWhen
+  /** null = ยังไม่ได้ตั้งว่าต้องทำอะไร */
+  action: WaterDo | null
+  substanceId: number | null
+  substanceName: string | null
+  amount: number | null
+  unit: string | null
+  note: string | null
+  /** "ใส่แมกนีเซียม 4 ช้อนแกง" / "เปลี่ยนน้ำ 30%" / "วัดซ้ำพรุ่งนี้" / "" */
+  label: string
+  done: { id: number; label: string; at: string } | null
+}
+
+export interface WaterState {
+  params: WaterParam[]
+  substances: { id: number; name: string }[]
+  lastTest: { id: number; testedAt: string } | null
+  latest: WaterLatest[]
+  advice: WaterAdvice[]
+}
+
+/** แถบสถานะน้ำบนหน้ากล่องปู */
+export interface WaterSummary {
+  params: number
+  missingTargets: number
+  testedAt: string | null
+  off: { paramId: number; key: string | null; name: string; status: WaterStatus }[]
+  pending: number
+}
+
+export interface WaterTestRow {
+  id: number
+  testedAt: string
+  note: string | null
+  readings: { paramId: number; value: number }[]
+  actions: { id: number; paramId: number; label: string; at: string }[]
+}
+
+export interface WaterRuleInput {
+  action: WaterDo
+  substanceId?: number | null
+  /** สารใหม่ (พิมพ์ในช่องเลือก) */
+  substanceName?: string | null
+  amount?: number | null
+  doseUnit?: string | null
+  effect?: number | null
+  note?: string | null
+}
+
+export interface WaterParamInput {
+  name?: string
+  unit?: string
+  color?: string
+  min?: number | null
+  max?: number | null
+  active?: boolean
+}

@@ -284,6 +284,39 @@ async function close(id: number, status: 'DONE' | 'SKIPPED', doneAt?: string) {
   if (rule) advance(rule, at, status, now)
 }
 
+/** บันทึกค่าน้ำแล้ว = งาน "วัดค่าน้ำ" ปิดเอง · retest = รอบถัดไปเป็นพรุ่งนี้ (ตรงกับ backend waterTested) */
+export function waterTested(systemId: number, at: Date, retest: boolean) {
+  const now = new Date()
+  sync(now)
+  for (const rule of rdb.rules.filter((r) => r.systemId === systemId && r.kind === 'WATER_TEST' && r.active)) {
+    if (!isTimeBased(rule)) continue
+    if (rule.lastDoneAt && at <= rule.lastDoneAt) continue
+    const open = rdb.tasks.find((t) => t.ruleId === rule.id && t.status === 'OPEN')
+    if (open) closeAuto(open, at)
+    else if (!rdb.tasks.some((t) => t.ruleId === rule.id && t.status === 'DONE' && t.doneAt && t.doneAt >= startOfDay(at))) {
+      rdb.tasks.push({
+        id: ++rdb.seq.task,
+        systemId,
+        ruleId: rule.id,
+        kind: rule.kind,
+        title: rule.title,
+        priority: rule.priority,
+        dueAt: rule.nextDueAt ?? at,
+        status: 'DONE',
+        doneAt: at,
+        closedBy: 'AUTO',
+        refId: null,
+        openKey: null,
+      })
+    }
+    advance(rule, at, 'DONE', now)
+    if (retest) {
+      const tomorrow = atTime(addDays(startOfDay(now), 1), rule.timeOfDay)
+      if (!rule.nextDueAt || tomorrow < rule.nextDueAt) rule.nextDueAt = tomorrow
+    }
+  }
+}
+
 function checkSchedule(repeat: RepeatType, everyDays: number | null | undefined, weekdays: number[], startDate?: string | null) {
   if (repeat === 'EVERY_DAYS' && !(everyDays && everyDays >= 1 && everyDays <= 365)) throw new ApiError('ใส่จำนวนวัน 1–365', 400)
   if (repeat === 'WEEKDAYS' && !weekdays.length) throw new ApiError('เลือกวันอย่างน้อย 1 วัน', 400)

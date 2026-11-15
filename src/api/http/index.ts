@@ -144,6 +144,31 @@ export const httpApi: ApiClient = {
     subscribe: subscribeFeeding,
   },
 
+  water: {
+    state: (systemId) => get('/water', { systemId }),
+    summary: (systemId) => get('/water/summary', { systemId }),
+    tests: (systemId, opts) => get('/water/tests', { systemId, ...opts }),
+    record: (input) => post('/water/tests', input),
+    updateTest: async (id, input) => {
+      await patch(`/water/tests/${id}`, input)
+    },
+    deleteTest: (id) => del(`/water/tests/${id}`),
+    addParam: (input) => post('/water/params', input),
+    updateParam: async (id, input) => {
+      await patch(`/water/params/${id}`, input)
+    },
+    saveTargets: (input) => put('/water/params/targets', input),
+    saveRule: async (paramId, when, input) => {
+      await put(`/water/params/${paramId}/rules/${when}`, input)
+    },
+    deleteRule: (paramId, when) => del(`/water/params/${paramId}/rules/${when}`),
+    addSubstance: (name) => post('/water/substances', { name }),
+    act: async (input) => {
+      await post('/water/actions', input)
+    },
+    undoAct: (id) => del(`/water/actions/${id}`),
+  },
+
   admin: {
     overview: () => get('/admin/overview'),
     users: (q) => get('/admin/users', q),

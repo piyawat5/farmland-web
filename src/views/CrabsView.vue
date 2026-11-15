@@ -5,6 +5,7 @@ import { useToast } from 'primevue/usetoast'
 import { errorMessage } from '@/api'
 import type { BoxSide, CrabBox, EatResult, GridCrab } from '@/api/types'
 import FeedingBar from '@/components/feed/FeedingBar.vue'
+import WaterStatusBar from '@/components/water/WaterStatusBar.vue'
 import RoundEditDialog from '@/components/feed/RoundEditDialog.vue'
 import VoiceFeedMode from '@/components/feed/VoiceFeedMode.vue'
 import type { FeedMark } from '@/components/farm/CrabGrid.vue'
@@ -20,7 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import { useFeedingStore } from '@/stores/feeding'
 import { CRAB_TYPES, SIDE_OPTIONS, boxLabel, crabTypeOf, isCheckDue, layoutOf, rowLetter } from '@/lib/farm'
-import { fmtPieces, itemName, nextResult, resultOf, type TapMode, type VoiceStop } from '@/lib/feed'
+import { fmtPieces, itemName, nextResult, resultOf, speakFood, type TapMode, type VoiceStop } from '@/lib/feed'
 import { fmtWeight } from '@/lib/format'
 
 // ════════════════════════════════════════════════════════════════════
@@ -178,7 +179,7 @@ const voiceStops = computed<VoiceStop[]>(() => {
       crabIds: cs.map((c) => c.id),
       crabNames: cs.map((c) => c.name),
       food: it ? `${it.emoji ?? ''} ${it.name} ${qty}`.trim() : qty,
-      foodSpeak: it ? `${it.name} ${qty}` : qty,
+      foodSpeak: it && e ? speakFood(it.name, e.pieces, it.unit) : '',
       note: last ? `รอบก่อน${resultOf(last).label}` : '',
       result: boxResult(b.id),
     })
@@ -262,6 +263,8 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
         <span v-if="summary.weight" class="fd-chip">{{ fmtWeight(summary.weight, auth.weightUnit) }}</span>
         <span v-if="summary.due" class="fd-chip is-warn"><i class="pi pi-exclamation-triangle" /> ถึงรอบเช็ค {{ summary.due }}</span>
       </div>
+      <!-- สถานะน้ำ (P5) -->
+      <WaterStatusBar :system-id="farm.current.id" class="mt-3" />
     </div>
 
     <!-- รอบให้อาหาร (P4) -->
