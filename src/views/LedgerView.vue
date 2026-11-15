@@ -172,12 +172,12 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
           <p class="page-sub">ระบบลงให้เอง: ซื้อปู · ซื้ออาหาร · ขายปู · ค่าไฟ — ลงเองแค่ค่าใช้จ่ายอื่นๆ</p>
         </div>
         <div class="fd-top-actions">
-          <Button label="ลงรายการ" icon="pi pi-plus" @click="newEntry()" />
+          <Button label="ลงรายการ" icon="pi pi-plus" data-tour="ledger-add" @click="newEntry()" />
           <Button label="ค่าไฟ" icon="pi pi-bolt" severity="secondary" outlined @click="electricOpen = true" />
-          <Button label="Excel" icon="pi pi-download" severity="secondary" outlined @click="excelOpen = true" />
+          <Button label="Excel" icon="pi pi-download" severity="secondary" outlined data-tour="ledger-excel" @click="excelOpen = true" />
         </div>
       </div>
-      <div class="fd-month">
+      <div class="fd-month" data-tour="ledger-month">
         <Button icon="pi pi-chevron-left" text rounded aria-label="เดือนก่อน" @click="month = addMonths(month, -1)" />
         <span class="fd-month-label">{{ monthLabel(month) }}</span>
         <Button icon="pi pi-chevron-right" text rounded aria-label="เดือนถัดไป" :disabled="month >= thisMonth" @click="month = addMonths(month, 1)" />
@@ -196,6 +196,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
       option-value="v"
       :allow-empty="false"
       class="fd-tabs"
+      data-tour="ledger-tabs"
     />
 
     <div v-if="loading && !rows.length && !lots.length" class="flex justify-center py-10"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>

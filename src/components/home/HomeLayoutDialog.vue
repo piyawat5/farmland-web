@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { HOME_CARDS, HOME_PRESETS, activeCards, matchPreset, type HomeCardKey, type HomePrefs } from '@/lib/home'
+import { HOME_CARDS, HOME_PRESETS, activeCards, cardsPrefs, matchPreset, type HomeCardKey, type HomePrefs } from '@/lib/home'
 import { useAuthStore } from '@/stores/auth'
 
 // ════════════════════════════════════════════════════════════════════
@@ -21,7 +21,7 @@ watch(open, (v) => {
 function save() {
   const before = activeCards(prefs.value)
   if (before.length === cards.value.length && before.every((k, i) => cards.value[i] === k)) return
-  auth.savePrefs({ home: { ...prefs.value, cards: [...cards.value] } })
+  auth.savePrefs({ home: { ...prefs.value, ...cardsPrefs([...cards.value]) } })
 }
 
 const preset = computed(() => matchPreset(cards.value))

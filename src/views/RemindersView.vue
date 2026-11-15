@@ -154,7 +154,7 @@ const emailLine = computed(() => {
       <p class="page-sub">งานที่ต้องทำในฟาร์ม · ทำเสร็จแล้วกดบอก ระบบจะนับรอบถัดไปให้เอง</p>
     </div>
 
-    <Tabs v-model:value="tab" class="fd-tabs">
+    <Tabs v-model:value="tab" class="fd-tabs" data-tour="reminders-tabs">
       <TabList>
         <Tab value="today">
           <span class="fd-tab">วันนี้<Badge v-if="reminders.dueCount" :value="reminders.dueCount" :severity="urgentCount ? 'danger' : 'warn'" /></span>

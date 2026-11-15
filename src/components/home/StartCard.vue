@@ -47,10 +47,20 @@ const progress = computed(() => Math.round((doneCount.value / steps.value.length
         </AttentionMark>
       </li>
     </ol>
+    <!-- P8: ไม่รู้จะเริ่มตรงไหน → สอนทีละขั้น -->
+    <router-link to="/learn" class="fd-start-learn"><i class="pi pi-graduation-cap" /> ไม่แน่ใจตรงไหน? ดูวิธีใช้ทีละขั้น</router-link>
   </HomeCard>
 </template>
 
 <style scoped lang="scss">
+.fd-start-learn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 1rem;
+  min-height: 2.75rem;
+  color: var(--p-primary-color);
+}
 .fd-steps {
   list-style: none;
   margin: 0;

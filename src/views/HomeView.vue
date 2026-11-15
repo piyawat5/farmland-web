@@ -6,6 +6,7 @@ import FeedStockCard from '@/components/home/FeedStockCard.vue'
 import HomeLayoutDialog from '@/components/home/HomeLayoutDialog.vue'
 import LotCostCard from '@/components/home/LotCostCard.vue'
 import MenuCard from '@/components/home/MenuCard.vue'
+import NewsCard from '@/components/home/NewsCard.vue'
 import ProfitCard from '@/components/home/ProfitCard.vue'
 import ReadyCard from '@/components/home/ReadyCard.vue'
 import StartCard from '@/components/home/StartCard.vue'
@@ -31,6 +32,7 @@ onMounted(() => farm.ensureLoaded())
 
 const CARD: Record<HomeCardKey, Component> = {
   start: StartCard,
+  news: NewsCard,
   tasks: TasksCard,
   water: WaterCard,
   feed: FeedStockCard,
@@ -60,7 +62,7 @@ const greet = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'ส
         <h1 class="page-title">{{ greet }} {{ auth.displayName }} 👋</h1>
         <p class="page-sub">{{ fmtDayLong(new Date()) }}</p>
       </div>
-      <Button icon="pi pi-sliders-h" :label="presetName" severity="secondary" outlined class="fd-layout-btn" aria-label="จัดหน้าแรก" @click="layoutOpen = true" />
+      <Button icon="pi pi-sliders-h" :label="presetName" severity="secondary" outlined class="fd-layout-btn" aria-label="จัดหน้าแรก" data-tour="home-layout" @click="layoutOpen = true" />
     </div>
 
     <div v-if="cards.length" class="fd-home-grid">

@@ -94,6 +94,23 @@ src/
   views/HistoryView.vue — 2 แท็บ ของระบบที่เลือก: components/history/CompareTab (ก่อน-หลัง: รอบก่อน|ตอนรับเข้า · % ขึ้นมากสุด · แตะรูป = ตัวดูรูป 2 รูป)
                           · AllCrabsTab (Paginator 15/30/50 จำใน localStorage · ชิปสถานะมีตัวเลข · ค้นชื่อ/กล่อง · ปูที่ลบแล้วเปิดได้แค่รูป) · ?tab=all
   demo: mock/feed.ts สร้างประวัติให้อาหารย้อนหลัง 2 เดือน (แถว A หอย · B,D ปลา · C สลับ) ใช้เฉพาะ analysis · mock/farm.ts มีปูที่ลบแล้ว 1 ตัว (C7) ให้ประวัติปูมีแถว "ลบแล้ว"
+
+  # P8 ชุมชน & สอน
+  api/mock/community.ts — ไอเดีย 6 เรื่อง (ครบทุกสถานะ + ของผู้ชม 1) · เรื่องที่แจ้ง 2 (ขอข้อมูลเพิ่ม ยังไม่อ่าน → ⚠ / แก้แล้ว)
+                          · ประกาศต้องรู้ "ยินดีต้อนรับสู่เดโม" (เด้งตอนเข้าเดโม) + ทั่วไป 2 · ไม่มีลิงก์คลิป · ⚠️ ข้อมูลจากหน้าเว็บต้อง `plain()` ก่อนเก็บ
+  lib/community.ts     — ป้ายสถานะไอเดีย/เรื่องที่แจ้ง (คำ+ไอคอน+สี) · deviceInfo/deviceLabel ("Android · Chrome · จอ 412×915") · openBugReport() หน้าต่างแจ้งปัญหาตัวกลาง
+  stores/news.ts       — ประกาศ: mustRead (ป๊อปอัปเก่าสุดก่อน) · general (การ์ดหน้าแรก) · ack = หายจากจอทันที · settled = โหลดครั้งแรกจบแล้ว
+  components/community/ — MustReadPopup (ไม่มีกากบาท/Esc · ทางออกเดียว "รับทราบ") · BugReportDialog (ตัวเดียวใน AppLayout · แนบหน้า+เครื่องให้เอง)
+                          · BugThread (เธรด ใช้ทั้งผู้ใช้และหลังบ้าน `side`) · BugDialog · IdeasTab · BugsTab · IdeaDialog · PhotoStrip (รูปแนบ ≤3 kind=bug)
+  views/CommunityView.vue — 2 แท็บ ไอเดีย / แจ้งปัญหา (?tab=bugs · ?bug=<id> เปิดเรื่องนั้น) · ⚠ bug_reply ที่แท็บ
+  lib/tours.ts         — เรื่องสอน 8 เรื่อง + ขั้น (`el` = selector `data-tour` / `data-attention` · array = ลองตัวแรกที่เห็นบนจอ · `missing` = ข้อความตอนหาปุ่มไม่เจอ)
+                          · ⚠️ key ของเรื่อง = key ลิงก์คลิปในหลังบ้าน (เปลี่ยน key = ลิงก์หลุด)
+  lib/tour.ts + components/TourOverlay.vue — สอนทีละขั้น: ไปหน้านั้น → รอปุ่ม ≤3 วิ → เจาะรูด้วย box-shadow (ไม่มี backdrop-filter) · หาไม่เจอ = การ์ดกลางจอ
+                          · ฉากมืด+กรอบรับคลิกเอง (กดทะลุไม่ได้) · Esc = ข้าม (ดัก capture ของ window) · ดูจบ = uiPrefs.tours[key]
+  views/LearnView.vue  — การ์ดทีละเรื่อง ▶ สอนทีละขั้น + 🎬 ดูคลิป (เฉพาะเรื่องที่มีลิงก์) + ✓ ดูแล้ว
+  components/home/NewsCard.vue — การ์ด `news` (ประกาศทั่วไป · ✕ = ack · ไม่มี = ซ่อนตัวเอง) · lib/home.ts `known` + AUTO_ON: การ์ดใหม่เปิดให้คนที่จัดหน้าแรกไว้ก่อนมีการ์ดนั้น (ปิดเองแล้วไม่กลับมา)
+  views/admin/         — AdminBugsView (ยังไม่อ่านขึ้นก่อน · ตอบ + สถานะทีเดียว · ข้อความสำเร็จรูป) · AdminIdeasView (สถานะ + ตอบ + แถบกำลังพัฒนา)
+                          · AdminNewsView (ต้องรู้/ทั่วไป · ตั้งเวลา · นับคนรับทราบ · ให้เห็นอีกรอบ) · AdminLearnView (ลิงก์คลิปต่อเรื่อง) · เมนูหลังบ้านมีตัวเลขแดง unreadBugs/pendingIdeas
 ```
 - ⚠️ **กล่องข้อความ ⚠ ต้องแทรกใต้ปุ่ม ไม่ลอยทับ** — ตอนทดสอบเคยลอยทับปุ่มสลับด้านหน้า/หลังจนกดไม่ได้
 - ⚠️ **overlay ซ้อน Dialog ต้องดัก Esc ที่ `window` capture phase แล้ว `stopPropagation`** — Dialog ของ PrimeVue ดัก Esc ที่ document ก่อน (เคยกด Esc ปิดรูปแล้วป๊อปอัปปูปิดตาม)
@@ -123,4 +140,9 @@ src/
 - ⚠️ **ปุ่ม/ชิปที่เป็น `inline-flex` ตัดช่องว่างหน้าข้อความในลูกได้** (เจอ "A6เลย 14 วัน") → ใช้ `gap` แทนการเว้นวรรคในข้อความ
 - สีแถบ "กินหมด/กินน้อย/ไม่กิน" ในหน้าวิเคราะห์ = ชุดสีสถานะที่ผ่านเช็คตาบอดสี (#0ca30c / #fab219 / #d03b3b) — เขียว/ส้มเดิมของแอป (#22c55e/#f59e0b) แยกไม่ออกสำหรับคนตาบอดสีแดง-เขียว (ΔE 5.7) · ทุกแถบมีคำ + ตัวเลขข้างๆ เสมอ
 - ⚠️ เทส Playwright: `.fd-profit` มีทั้งการ์ดกำไรหน้าแรกและหน้าบัญชี → หลังกดเมนูต้อง `waitForURL` ก่อนอ่าน (เคยผ่านแบบหลอกเพราะอ่านจากหน้าแรกที่ยังไม่เปลี่ยน + หน้า lazy ที่โหลดค้างมาเปลี่ยนหน้าทีหลัง)
+- ⚠️ **ป๊อปอัป 2 ตัวห้ามซ้อน**: ประกาศต้องรู้มาก่อน → `reminders.checkPopup` รอจน `news.settled` และไม่มีประกาศค้าง · กลับกัน ประกาศที่มาทีหลังรอให้ป๊อปอัปงานด่วนปิดก่อน (เจอจริงในเทส: router.afterEach เช็คงานด่วนก่อนประกาศโหลดเสร็จ → 2 หน้าต่างพร้อมกัน)
+- ⚠️ **demo (mock) ต้องคัดลอกข้อมูลที่หน้าเว็บส่งมาเป็นข้อมูลธรรมดาก่อนเก็บ** — ของจาก `ref` เป็น reactive proxy → `structuredClone` ทีหลังพัง (ปุ่มส่งเงียบ ไม่มี error ใน console) · ตัวจริงไม่เจอเพราะ axios แปลงเป็น JSON
+- ปุ่มบนจริงที่ทัวร์ชี้ใส่ `data-tour="…"` (กล่องปู: crab-grid / crabs-sell / feeding-bar / water-status · น้ำ: water-record / water-tabs · อาหาร: feed-plan / feed-stock · แจ้งเตือน: reminders-tabs · บัญชี: ledger-month / ledger-add / ledger-tabs / ledger-excel · ประวัติ: history-tabs · หน้าแรก: home-layout · แถบบน: system-switcher / bell / profile) — ย้าย/ลบปุ่มพวกนี้ต้องแก้ lib/tours.ts ด้วย
+- เมนูบัญชีมี "สอนใช้งาน" + "แจ้งปัญหาหน้านี้" (จำ path + ชื่อหน้าตอนกด) · เปิดจากหน้าชุมชน = หน้าก่อนหน้า (`router.options.history.state.back`)
+- ⚠️ เทส Playwright มือถือ: เมนูด้านซ้ายที่เปิดอยู่บังปุ่ม ☰ → ปิดเมนูด้วยการกดปุ่ม ☰ ซ้ำไม่ได้ (เช็ค `.layout-mobile-active` ก่อนเปิด) · Vite dev ที่ cache ใหม่ reload ทุกครั้งที่เจอ component PrimeVue ตัวใหม่ → เทสจริงให้เปิดทุกหน้าหนึ่งรอบก่อน (p8-warm.mjs)
 - สั่งงาน: `npm run dev` (ตัวจริง ต่อ backend :3000) · `npm run dev:demo` · `npm run build` · `npm run build:demo` (→ `dist-demo/`)

@@ -1,5 +1,19 @@
 import type {
+  AdminAnnouncement,
+  AdminBugPage,
   AdminOverview,
+  Announcement,
+  AnnouncementInput,
+  BugDetail,
+  BugPhoto,
+  BugRow,
+  BugStatus,
+  Idea,
+  IdeaPage,
+  IdeaQuery,
+  IdeaStatus,
+  NewBugInput,
+  SiteContent,
   AdminSlip,
   AdminUserDetail,
   AdminUserRow,
@@ -265,6 +279,50 @@ export interface ApiClient {
     deletePlan(id: number): Promise<void>
     settings(): Promise<ShopSettings>
     updateSettings(input: Partial<ShopSettings>): Promise<ShopSettings>
+    // P8 ชุมชน & สอน
+    bugs(q: { status?: BugStatus | 'OPEN'; unread?: boolean; skip?: number; take?: number }): Promise<AdminBugPage>
+    /** เปิดอ่าน = ล้าง "ยังไม่อ่าน" ฝั่งแอดมิน */
+    bug(id: number): Promise<BugDetail>
+    /** ตอบ และ/หรือ เปลี่ยนสถานะ */
+    replyBug(id: number, input: { body?: string | null; photos?: BugPhoto[]; status?: BugStatus }): Promise<BugDetail>
+    ideas(q: { status?: IdeaStatus; sort?: 'top' | 'new'; skip?: number; take?: number }): Promise<IdeaPage>
+    updateIdea(id: number, input: { status?: IdeaStatus; reply?: string | null; title?: string; body?: string | null }): Promise<Idea>
+    removeIdea(id: number): Promise<void>
+    announcements(): Promise<AdminAnnouncement[]>
+    createAnnouncement(input: AnnouncementInput): Promise<Announcement>
+    updateAnnouncement(id: number, input: Partial<AnnouncementInput>): Promise<Announcement>
+    removeAnnouncement(id: number): Promise<void>
+    /** ทุกคนเห็นป๊อปอัป/การ์ดอีกรอบ */
+    resetAnnouncementAcks(id: number): Promise<void>
+    content(): Promise<SiteContent>
+    /** videos = แทนทั้งชุด (ค่าว่าง = ลบลิงก์) */
+    saveContent(input: { nowBuilding?: string | null; videos?: Record<string, string> }): Promise<SiteContent>
+  }
+
+  // ── ชุมชน & สอน (P8) ──
+  ideas: {
+    list(q: IdeaQuery): Promise<IdeaPage>
+    create(input: { title: string; body?: string | null }): Promise<Idea>
+    update(id: number, input: { title?: string; body?: string | null }): Promise<Idea>
+    remove(id: number): Promise<void>
+    /** ส่งสถานะที่ต้องการ (ไม่ใช่สลับ) */
+    like(id: number, liked: boolean): Promise<{ likeCount: number; liked: boolean }>
+  }
+  bugs: {
+    list(): Promise<BugRow[]>
+    /** เปิดอ่าน = ล้าง ⚠ "ทีมงานตอบแล้ว" */
+    get(id: number): Promise<BugDetail>
+    create(input: NewBugInput): Promise<BugDetail>
+    comment(id: number, input: { body: string; photos?: BugPhoto[] }): Promise<BugDetail>
+  }
+  news: {
+    /** ประกาศที่กำลังแสดง (ใหม่สุดก่อน) + รับทราบแล้วหรือยัง */
+    list(): Promise<Announcement[]>
+    ack(id: number): Promise<void>
+  }
+  learn: {
+    /** { [เรื่องสอน]: ลิงก์คลิป } */
+    videos(): Promise<Record<string, string>>
   }
 }
 

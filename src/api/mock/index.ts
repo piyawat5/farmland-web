@@ -5,6 +5,7 @@ import { mockReminders, reminderAttention } from './reminders'
 import { feedAttention, mockFeed } from './feed'
 import { mockWater, waterAttention } from './water'
 import { mockSales } from './sales'
+import { communityAttention, mockCommunity } from './community'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo — ข้อมูลฟาร์มตัวอย่างในหน่วยความจำ (ไม่มี backend · รีเฟรชแล้วกลับเป็นค่าตั้งต้น)
@@ -65,7 +66,7 @@ const noAdmin = async (): Promise<never> => {
 }
 
 function attention(): AttentionItem[] {
-  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention(), ...waterAttention(), ...feedAttention()]
+  const items: AttentionItem[] = [...reminderAttention(), ...farmAttention(), ...waterAttention(), ...feedAttention(), ...communityAttention()]
   if (!me.notifyEmail) {
     items.push({
       key: 'notify_email_missing',
@@ -161,5 +162,20 @@ export const mockApi: ApiClient = {
     deletePlan: noAdmin,
     settings: noAdmin,
     updateSettings: noAdmin,
+    bugs: noAdmin,
+    bug: noAdmin,
+    replyBug: noAdmin,
+    ideas: noAdmin,
+    updateIdea: noAdmin,
+    removeIdea: noAdmin,
+    announcements: noAdmin,
+    createAnnouncement: noAdmin,
+    updateAnnouncement: noAdmin,
+    removeAnnouncement: noAdmin,
+    resetAnnouncementAcks: noAdmin,
+    content: noAdmin,
+    saveContent: noAdmin,
   },
+
+  ...mockCommunity,
 }

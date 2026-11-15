@@ -209,5 +209,40 @@ export const httpApi: ApiClient = {
     deletePlan: (id) => del(`/admin/plans/${id}`),
     settings: () => get('/admin/settings'),
     updateSettings: (input) => put('/admin/settings', input),
+    bugs: (q) => get('/admin/bugs', { ...q, unread: q.unread ? 1 : undefined }),
+    bug: (id) => get(`/admin/bugs/${id}`),
+    replyBug: (id, input) => post(`/admin/bugs/${id}/reply`, input),
+    ideas: (q) => get('/admin/ideas', q),
+    updateIdea: (id, input) => patch(`/admin/ideas/${id}`, input),
+    removeIdea: (id) => del(`/admin/ideas/${id}`),
+    announcements: () => get('/admin/announcements'),
+    createAnnouncement: (input) => post('/admin/announcements', input),
+    updateAnnouncement: (id, input) => patch(`/admin/announcements/${id}`, input),
+    removeAnnouncement: (id) => del(`/admin/announcements/${id}`),
+    resetAnnouncementAcks: (id) => post(`/admin/announcements/${id}/reset-acks`),
+    content: () => get('/admin/content'),
+    saveContent: (input) => put('/admin/content', input),
+  },
+
+  // ── ชุมชน & สอน (P8) ──
+  ideas: {
+    list: (q) => get('/ideas', { ...q, mine: q.mine ? 1 : undefined }),
+    create: (input) => post('/ideas', input),
+    update: (id, input) => patch(`/ideas/${id}`, input),
+    remove: (id) => del(`/ideas/${id}`),
+    like: (id, liked) => put(`/ideas/${id}/like`, { liked }),
+  },
+  bugs: {
+    list: () => get('/bugs'),
+    get: (id) => get(`/bugs/${id}`),
+    create: (input) => post('/bugs', input),
+    comment: (id, input) => post(`/bugs/${id}/comments`, input),
+  },
+  news: {
+    list: () => get('/announcements'),
+    ack: (id) => post(`/announcements/${id}/ack`),
+  },
+  learn: {
+    videos: () => get('/learn/videos'),
   },
 }

@@ -5,6 +5,7 @@ import type { ReminderTask, TodayData } from '@/api/types'
 import { playAlert } from '@/lib/sound'
 import { useAuthStore } from './auth'
 import { useAttentionStore } from './attention'
+import { useNewsStore } from './news'
 
 // ════════════════════════════════════════════════════════════════════
 //  แจ้งเตือน (P3) — งานวันนี้ + ป๊อปอัปงานด่วน (ข้อ 4.4.2)
@@ -82,6 +83,9 @@ export const useRemindersStore = defineStore('reminders', () => {
 
   function checkPopup() {
     if (popupOpen.value || !urgent.value.length || !auth.canUseApp) return
+    // ป๊อปอัปประกาศ "ต้องรู้" เปิดอยู่ → รอให้กดรับทราบก่อน (ไม่ซ้อน 2 หน้าต่าง · ประกาศเรียกตัวนี้อีกครั้งตอนรับทราบครบ)
+    const news = useNewsStore()
+    if (!news.settled || news.blocking) return
     if (Date.now() - readShownAt() < POPUP_EVERY_MS) return
     popupOpen.value = true
     writeShownAt(Date.now())
@@ -151,5 +155,5 @@ export const useRemindersStore = defineStore('reminders', () => {
     writeShownAt(null)
   }
 
-  return { data, loaded, tasks, upcoming, dueCount, urgent, multiSystem, popupOpen, load, onNavigate, start, stop, snooze, done, skip, doNow, afterChange, clear }
+  return { data, loaded, tasks, upcoming, dueCount, urgent, multiSystem, popupOpen, load, onNavigate, checkPopup, start, stop, snooze, done, skip, doNow, afterChange, clear }
 })

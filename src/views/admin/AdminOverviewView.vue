@@ -17,6 +17,9 @@ onMounted(async () => {
 
 const cards = [
   { key: 'pendingSlips', label: 'สลิปรอตรวจ', icon: 'pi-receipt', to: '/admin/slips', color: '#f59e0b', urgent: true },
+  { key: 'unreadBugs', label: 'แจ้งปัญหา ยังไม่ได้อ่าน', icon: 'pi-exclamation-circle', to: '/admin/bugs', color: '#dc2626', urgent: true },
+  { key: 'openBugs', label: 'แจ้งปัญหา ยังไม่ปิด', icon: 'pi-wrench', to: '/admin/bugs', color: '#b45309' },
+  { key: 'pendingIdeas', label: 'ไอเดียรอพิจารณา', icon: 'pi-lightbulb', to: '/admin/ideas', color: '#ca8a04' },
   { key: 'activeCustomers', label: 'ลูกค้าที่ใช้งานอยู่', icon: 'pi-verified', to: '/admin/users?access=active', color: '#0d9488' },
   { key: 'expiringSoon', label: 'ใกล้หมดอายุ (≤ 7 วัน)', icon: 'pi-clock', to: '/admin/users?access=active', color: '#ea580c' },
   { key: 'waiting', label: 'สมัครแล้ว ยังไม่จ่าย', icon: 'pi-user-plus', to: '/admin/users?access=none', color: '#6366f1' },
@@ -29,7 +32,7 @@ const cards = [
   <div class="flex flex-col gap-4">
     <div class="card mb-0">
       <h1 class="page-title">หลังบ้าน</h1>
-      <p class="page-sub">ภาพรวมลูกค้าและการชำระเงิน</p>
+      <p class="page-sub">ภาพรวมลูกค้า การชำระเงิน และเสียงจากผู้ใช้</p>
     </div>
 
     <div class="fd-stats">

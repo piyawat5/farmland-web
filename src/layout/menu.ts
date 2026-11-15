@@ -1,8 +1,10 @@
 // ════════════════════════════════════════════════════════════════════
-//  เมนูทั้งแอป (จาก 20+ เมนูใน v1 เหลือ 10 — docs/v2-plan.md ข้อ 3)
+//  เมนูทั้งแอป (จาก 20+ เมนูใน v1 เหลือ 10 — docs/v2-plan.md ข้อ 3) · หลังบ้าน 9 เมนู
 //  name = ชื่อ route (ใช้จับคู่กับป้าย ⚠ จาก /api/attention ที่ส่ง menu มาเป็นชื่อ route)
 //  กลุ่มไม่มีย่อ-ขยาย (ฟีดแบ็คข้อ 4.1) — ทุกเมนูมองเห็นตลอด
 // ════════════════════════════════════════════════════════════════════
+
+export type BadgeKey = 'pendingSlips' | 'tasksDue' | 'unreadBugs' | 'pendingIdeas'
 
 export interface MenuItem {
   label: string
@@ -10,7 +12,7 @@ export interface MenuItem {
   to: string
   name: string
   /** ตัวเลขแดงข้างเมนู (สลิปรอตรวจ / งานที่ถึงเวลา) — คำนวณใน AppMenu */
-  badgeKey?: 'pendingSlips' | 'tasksDue'
+  badgeKey?: BadgeKey
 }
 
 export interface MenuGroup {
@@ -50,6 +52,10 @@ export const MENU: MenuGroup[] = [
       { label: 'ภาพรวม', icon: 'pi pi-fw pi-chart-bar', to: '/admin', name: 'admin' },
       { label: 'ผู้ใช้ & สิทธิ์', icon: 'pi pi-fw pi-users', to: '/admin/users', name: 'admin-users' },
       { label: 'สลิปรอตรวจ', icon: 'pi pi-fw pi-receipt', to: '/admin/slips', name: 'admin-slips', badgeKey: 'pendingSlips' },
+      { label: 'แจ้งปัญหา', icon: 'pi pi-fw pi-exclamation-circle', to: '/admin/bugs', name: 'admin-bugs', badgeKey: 'unreadBugs' },
+      { label: 'ไอเดีย', icon: 'pi pi-fw pi-lightbulb', to: '/admin/ideas', name: 'admin-ideas', badgeKey: 'pendingIdeas' },
+      { label: 'ประกาศ', icon: 'pi pi-fw pi-megaphone', to: '/admin/news', name: 'admin-news' },
+      { label: 'คลิปสอน', icon: 'pi pi-fw pi-video', to: '/admin/learn', name: 'admin-learn' },
       { label: 'แพ็กเกจ & ราคา', icon: 'pi pi-fw pi-ticket', to: '/admin/plans', name: 'admin-plans' },
       { label: 'ตั้งค่าร้าน', icon: 'pi pi-fw pi-cog', to: '/admin/settings', name: 'admin-settings' },
     ],

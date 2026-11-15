@@ -132,6 +132,10 @@ export interface AdminOverview {
   expiringSoon: number
   waiting: number
   pendingSlips: number
+  /** P8: เรื่องที่แจ้งที่ยังไม่ได้เปิดอ่าน / ยังไม่ปิด · ไอเดียที่ยังไม่ได้ตัดสินใจ */
+  unreadBugs: number
+  openBugs: number
+  pendingIdeas: number
 }
 
 export interface AdminUserRow {
@@ -921,4 +925,152 @@ export interface CrabCompare {
   first: CompareCheck
   prev: CompareCheck
   last: CompareCheck
+}
+
+// ── ชุมชน & สอน (P8) ─────────────────────────────────────────────────
+
+export type IdeaStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'DECLINED'
+export type IdeaSort = 'top' | 'new'
+
+export interface Idea {
+  id: number
+  title: string
+  body: string | null
+  status: IdeaStatus
+  /** คำตอบจากทีมงาน (ทุกคนเห็น) */
+  reply: string | null
+  repliedAt: string | null
+  likeCount: number
+  liked: boolean
+  mine: boolean
+  /** ชื่อผู้เขียน (ไม่มีชื่อ = "สมาชิก") — ไม่มีอีเมล */
+  authorName: string
+  createdAt: string
+  updatedAt: string
+  /** หลังบ้านเท่านั้น */
+  authorId?: number
+  authorEmail?: string | null
+}
+
+export interface IdeaPage {
+  total: number
+  counts: Record<IdeaStatus, number>
+  /** แถบ "ตอนนี้กำลังพัฒนา: …" (ว่าง = ซ่อน) */
+  nowBuilding: string | null
+  items: Idea[]
+}
+
+export interface IdeaQuery {
+  status?: IdeaStatus
+  mine?: boolean
+  sort?: IdeaSort
+  skip?: number
+  take?: number
+}
+
+export type BugStatus = 'RECEIVED' | 'FIXING' | 'FIXED' | 'NEED_INFO'
+export interface BugPhoto {
+  url: string
+  publicId?: string | null
+}
+/** เครื่องที่ใช้ — หน้าเว็บเก็บให้เองตอนแจ้ง */
+export interface BugDevice {
+  ua?: string
+  screen?: string
+  theme?: string
+  app?: string
+  lang?: string
+}
+
+export interface BugRow {
+  id: number
+  excerpt: string
+  photo: string | null
+  pageTitle: string | null
+  status: BugStatus
+  userUnread: boolean
+  adminUnread: boolean
+  comments: number
+  lastActivityAt: string
+  createdAt: string
+  /** หลังบ้านเท่านั้น */
+  user?: { id: number; name: string | null; email: string }
+}
+
+export interface BugComment {
+  id: number
+  fromAdmin: boolean
+  body: string | null
+  photos: BugPhoto[]
+  /** ทีมงานเปลี่ยนสถานะพร้อมข้อความนี้ */
+  status: BugStatus | null
+  createdAt: string
+}
+
+export interface BugDetail {
+  id: number
+  body: string
+  photos: BugPhoto[]
+  page: string | null
+  pageTitle: string | null
+  device: BugDevice | null
+  status: BugStatus
+  userUnread: boolean
+  adminUnread: boolean
+  lastActivityAt: string
+  createdAt: string
+  comments: BugComment[]
+  /** หลังบ้านเท่านั้น */
+  user?: { id: number; name: string | null; email: string }
+}
+
+export interface NewBugInput {
+  body: string
+  photos?: BugPhoto[]
+  page?: string | null
+  pageTitle?: string | null
+  device?: BugDevice | null
+}
+
+export interface AdminBugPage {
+  total: number
+  counts: Record<BugStatus, number>
+  /** ยังไม่ได้อ่านทั้งหมด (ไม่ขึ้นกับตัวกรอง) */
+  unread: number
+  items: BugRow[]
+}
+
+export type AnnouncementKind = 'MUST_READ' | 'GENERAL'
+
+export interface Announcement {
+  id: number
+  kind: AnnouncementKind
+  title: string
+  body: string
+  linkUrl: string | null
+  startsAt: string
+  expiresAt: string | null
+  /** ผู้ใช้คนนี้รับทราบ/ปิดการ์ดแล้ว */
+  acked: boolean
+}
+
+export interface AdminAnnouncement extends Omit<Announcement, 'acked'> {
+  createdAt: string
+  ackCount: number
+  state: 'SCHEDULED' | 'ACTIVE' | 'EXPIRED'
+}
+
+export interface AnnouncementInput {
+  kind: AnnouncementKind
+  title: string
+  body: string
+  linkUrl?: string | null
+  startsAt?: string | null
+  expiresAt?: string | null
+}
+
+/** เนื้อหาที่แอดมินตั้ง: แถบกำลังพัฒนา + ลิงก์คลิปสอนต่อเรื่อง */
+export interface SiteContent {
+  nowBuilding: string | null
+  videos: Record<string, string>
 }

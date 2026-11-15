@@ -389,7 +389,7 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
         <span v-if="summary.due" class="fd-chip is-warn"><i class="pi pi-exclamation-triangle" /> ถึงรอบเช็ค {{ summary.due }}</span>
       </div>
       <!-- สถานะน้ำ (P5) -->
-      <WaterStatusBar :system-id="farm.current.id" class="mt-3" />
+      <WaterStatusBar :system-id="farm.current.id" class="mt-3" data-tour="water-status" />
     </div>
 
     <!-- โหมดขาย (P6) -->
@@ -407,6 +407,7 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
     <!-- รอบให้อาหาร (P4) -->
     <FeedingBar
       v-show="!sellOn"
+      data-tour="feeding-bar"
       v-model:mode="tapMode"
       :picked-count="picked.size"
       :rows="rowsWithCrabs"
@@ -430,14 +431,14 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
       <AttentionMark k="crabs-intake" bubble align="start" class="flex-1">
         <Button label="รับปูเข้า" icon="pi pi-plus" size="large" class="w-full fd-act" @click="intakeOpen = true" />
       </AttentionMark>
-      <Button label="ขายปู" icon="pi pi-wallet" size="large" severity="success" class="flex-1 fd-act" :disabled="!summary.total" @click="startSell" />
+      <Button label="ขายปู" icon="pi pi-wallet" size="large" severity="success" class="flex-1 fd-act" data-tour="crabs-sell" :disabled="!summary.total" @click="startSell" />
       <AttentionMark k="crabs-lots" bubble align="end" class="flex-1">
         <Button label="ล็อตปู" icon="pi pi-box" size="large" severity="secondary" class="w-full fd-act" :badge="lotsMissing ? String(lotsMissing) : undefined" badge-severity="warn" @click="openLots()" />
       </AttentionMark>
     </div>
 
     <!-- ผังกล่อง -->
-    <div class="card fd-grid-card">
+    <div class="card fd-grid-card" data-tour="crab-grid">
       <div v-if="isDouble" class="flex flex-wrap items-center gap-3 mb-3">
         <SelectButton v-model="side" :options="SIDE_OPTIONS" option-label="label" option-value="value" :allow-empty="false" class="fd-side" />
         <span class="text-sm text-muted-color">ดูกล่องแบบที่ยืนมองอยู่ด้าน{{ side === 'FRONT' ? 'หน้า' : 'หลัง' }}</span>

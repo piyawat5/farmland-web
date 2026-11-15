@@ -76,6 +76,7 @@ function onRepick(s: SaleDetail) {
         option-value="v"
         :allow-empty="false"
         class="fd-tabs"
+        data-tour="history-tabs"
       />
       <CompareTab v-if="tab === 'compare'" ref="compareRef" :system-id="farm.current.id" :layout="farm.current.layout" @open-crab="(id) => (crabId = id)" />
       <AllCrabsTab v-else ref="allRef" :system-id="farm.current.id" :layout="farm.current.layout" @open-crab="(id) => (crabId = id)" />

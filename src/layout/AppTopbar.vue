@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { isDemo } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
 import { useFarmStore } from '@/stores/farm'
 import { useRemindersStore } from '@/stores/reminders'
+import { useNewsStore } from '@/stores/news'
+import { openBugReport } from '@/lib/community'
+import { finishTour } from '@/lib/tour'
 import SystemSwitcher from '@/components/farm/SystemSwitcher.vue'
 import { useAppTheme } from '@/lib/theme'
 import { THEME_FAMILIES } from '@/theme/families'
@@ -15,6 +18,8 @@ const { onMenuToggle } = useLayout()
 const auth = useAuthStore()
 const attention = useAttentionStore()
 const router = useRouter()
+const route = useRoute()
+const news = useNewsStore()
 const theme = useAppTheme()
 const farm = useFarmStore()
 const reminders = useRemindersStore()
@@ -24,6 +29,12 @@ const initial = computed(() => (auth.displayName || '?').trim().charAt(0).toUppe
 
 const popover = ref<{ toggle: (e: Event) => void; hide: () => void } | null>(null)
 const togglePopover = (e: Event) => popover.value?.toggle(e)
+
+/** แจ้งปัญหาหน้านี้ — จำหน้าที่อยู่ตอนกด (ทีมงานจะได้รู้ว่าเกิดที่ไหน) */
+function reportBug() {
+  popover.value?.hide()
+  openBugReport({ path: route.fullPath, title: (route.meta.title as string) ?? null })
+}
 
 function go(path: string) {
   popover.value?.hide()
@@ -36,6 +47,8 @@ async function logout() {
   attention.clear()
   farm.clear()
   reminders.clear()
+  news.clear()
+  finishTour(false)
   router.replace('/login')
 }
 </script>
@@ -54,12 +67,13 @@ async function logout() {
     </div>
 
     <div class="layout-topbar-actions items-center">
-      <SystemSwitcher />
+      <SystemSwitcher data-tour="system-switcher" />
       <!-- กระดิ่ง: งานที่ถึงเวลาแล้ว (แดง = มีงานด่วน) -->
       <button
         v-if="auth.canUseApp"
         type="button"
         class="layout-topbar-action fd-on-bar fd-bell"
+        data-tour="bell"
         :aria-label="reminders.dueCount ? `แจ้งเตือน ${reminders.dueCount} เรื่อง` : 'แจ้งเตือน'"
         @click="router.push({ name: 'reminders' })"
       >
@@ -76,7 +90,7 @@ async function logout() {
         <i class="pi" :class="theme.isDark.value ? 'pi-sun' : 'pi-moon'" />
       </button>
 
-      <button type="button" class="fd-avatar-btn" aria-label="เมนูบัญชี" @click="togglePopover">
+      <button type="button" class="fd-avatar-btn" aria-label="เมนูบัญชี" data-tour="profile" @click="togglePopover">
         <img v-if="auth.me?.avatarUrl" :src="auth.me.avatarUrl" alt="" referrerpolicy="no-referrer" />
         <span v-else>{{ initial }}</span>
         <i v-if="profileAttention" class="pi pi-exclamation-triangle fd-attention-dot" />
@@ -97,6 +111,14 @@ async function logout() {
           <button v-if="!auth.isAdmin" class="fd-menu-row" @click="go('/subscription')">
             <i class="pi pi-verified" />
             <span>แพ็กเกจของฉัน</span>
+          </button>
+          <button v-if="auth.canUseApp" class="fd-menu-row" @click="go('/learn')">
+            <i class="pi pi-graduation-cap" />
+            <span>สอนใช้งาน</span>
+          </button>
+          <button v-if="auth.canUseApp" class="fd-menu-row fd-report-bug" @click="reportBug">
+            <i class="pi pi-exclamation-circle" />
+            <span>แจ้งปัญหาหน้านี้</span>
           </button>
 
           <div class="px-2 pt-3 pb-1 text-sm text-muted-color">ธีม</div>

@@ -7,6 +7,8 @@ const tiles = [
   { label: 'แจ้งเตือน', icon: 'pi-bell', to: '/reminders', color: '#dc2626' },
   { label: 'บัญชี', icon: 'pi-wallet', to: '/ledger', color: '#16a34a' },
   { label: 'ประวัติปู', icon: 'pi-history', to: '/history', color: '#7c3aed' },
+  { label: 'สอนใช้งาน', icon: 'pi-graduation-cap', to: '/learn', color: '#0891b2' },
+  { label: 'ไอเดีย & แจ้งปัญหา', icon: 'pi-lightbulb', to: '/community', color: '#ca8a04' },
 ]
 </script>
 
@@ -14,7 +16,7 @@ const tiles = [
   <nav class="fd-tiles" aria-label="เมนูลัด">
     <router-link v-for="t in tiles" :key="t.to" :to="t.to" class="fd-tile" :style="{ '--tile': t.color }">
       <span class="fd-tile-icon"><i class="pi" :class="t.icon" /></span>
-      <span class="text-lg font-medium">{{ t.label }}</span>
+      <span class="text-lg font-medium text-center leading-tight">{{ t.label }}</span>
     </router-link>
   </nav>
 </template>

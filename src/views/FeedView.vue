@@ -127,7 +127,7 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
     </div>
 
     <!-- 1) แผน -->
-    <div v-else class="card fd-section">
+    <div v-else class="card fd-section" data-tour="feed-plan">
       <div class="fd-sec-head">
         <h2 class="fd-h"><span aria-hidden="true">🗓️</span> แผนให้อาหาร</h2>
         <span v-if="farm.systems.length > 1" class="text-sm text-muted-color">{{ farm.current?.name }}</span>
@@ -172,7 +172,7 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
     </div>
 
     <!-- 2) สต็อก -->
-    <div class="card fd-section">
+    <div class="card fd-section" data-tour="feed-stock">
       <div class="fd-sec-head">
         <h2 class="fd-h"><span aria-hidden="true">📦</span> สต็อกอาหาร</h2>
         <AttentionMark k="feed-stock">

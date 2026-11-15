@@ -158,7 +158,7 @@ const chipsOf = (t: WaterTestRow) => {
           <h1 class="page-title">น้ำ</h1>
           <p class="page-sub">วัดแล้วบันทึก ระบบบอกทันทีว่าต้องใส่อะไรเท่าไร</p>
         </div>
-        <Button v-if="farm.current && state" label="บันทึกค่าน้ำ" icon="pi pi-plus" size="large" @click="recordOpen = true" />
+        <Button v-if="farm.current && state" label="บันทึกค่าน้ำ" icon="pi pi-plus" size="large" data-tour="water-record" @click="recordOpen = true" />
       </div>
       <span v-if="farm.systems.length > 1 && farm.current" class="text-sm text-muted-color">{{ farm.current.name }}</span>
     </div>
@@ -218,6 +218,7 @@ const chipsOf = (t: WaterTestRow) => {
         option-value="v"
         :allow-empty="false"
         class="fd-tabs"
+        data-tour="water-tabs"
       />
 
       <!-- 2) ค่าที่วัด -->

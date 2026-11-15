@@ -4,6 +4,10 @@ import ThemeDecor from '@/components/ThemeDecor.vue'
 import SubscriptionBanner from '@/components/SubscriptionBanner.vue'
 import SystemDialog from '@/components/farm/SystemDialog.vue'
 import UrgentPopup from '@/components/reminders/UrgentPopup.vue'
+import MustReadPopup from '@/components/community/MustReadPopup.vue'
+import BugReportDialog from '@/components/community/BugReportDialog.vue'
+import TourOverlay from '@/components/TourOverlay.vue'
+import { useNewsStore } from '@/stores/news'
 import { useRemindersStore } from '@/stores/reminders'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
@@ -17,13 +21,15 @@ const farm = useFarmStore()
 const auth = useAuthStore()
 
 const reminders = useRemindersStore()
+const news = useNewsStore()
 
 // ตัวเลือกระบบปูบนแถบบนต้องมีข้อมูลทุกหน้า (ไม่ใช่แค่หน้ากล่องปู)
 // งานแจ้งเตือน: โหลด + เช็คป๊อปอัปด่วนทุก 1 นาที ตลอดที่เปิดแอป
 onMounted(() => {
   if (!auth.canUseApp) return
   farm.ensureLoaded().catch(() => undefined)
-  reminders.start()
+  // ประกาศ "ต้องรู้" โหลดก่อน → ถ้ามี ป๊อปอัปงานด่วนรอให้กดรับทราบก่อน (ไม่ซ้อน 2 หน้าต่าง)
+  void news.load(true).finally(() => reminders.start())
 })
 onBeforeUnmount(() => reminders.stop())
 const systemDialogOpen = computed({
@@ -69,7 +75,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutsideClick))
     <div class="layout-mask animate-fadein" />
   </div>
   <SystemDialog v-model:visible="systemDialogOpen" :edit="farm.systemDialog.edit" />
+  <MustReadPopup />
   <UrgentPopup />
+  <BugReportDialog />
+  <TourOverlay />
 </template>
 
 <style scoped>

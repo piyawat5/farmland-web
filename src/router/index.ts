@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAttentionStore } from '@/stores/attention'
 import { useAdminStore } from '@/stores/admin'
 import { useRemindersStore } from '@/stores/reminders'
+import { useNewsStore } from '@/stores/news'
 
 // ════════════════════════════════════════════════════════════════════
 //  ชั้นสิทธิ์ของหน้า (ตรงกับ backend):
@@ -54,12 +55,16 @@ const routes: RouteRecordRaw[] = [
       { path: 'ledger', name: 'ledger', component: () => import('@/views/LedgerView.vue'), meta: { needsAccess: true, title: 'บัญชี' } },
       { path: 'history', name: 'history', component: () => import('@/views/HistoryView.vue'), meta: { needsAccess: true, title: 'ประวัติปู' } },
       soon('village', 'village', 'หมู่บ้านฟาร์ม', 'P9', 'pi-map'),
-      soon('learn', 'learn', 'สอนใช้งาน', 'P8', 'pi-graduation-cap'),
-      soon('community', 'community', 'ไอเดีย & แจ้งปัญหา', 'P8', 'pi-lightbulb'),
+      { path: 'learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { needsAccess: true, title: 'สอนใช้งาน' } },
+      { path: 'community', name: 'community', component: () => import('@/views/CommunityView.vue'), meta: { needsAccess: true, title: 'ไอเดีย & แจ้งปัญหา' } },
 
       { path: 'admin', name: 'admin', component: () => import('@/views/admin/AdminOverviewView.vue'), meta: { admin: true, title: 'หลังบ้าน' } },
       { path: 'admin/users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue'), meta: { admin: true, title: 'ผู้ใช้ & สิทธิ์' } },
       { path: 'admin/slips', name: 'admin-slips', component: () => import('@/views/admin/AdminSlipsView.vue'), meta: { admin: true, title: 'สลิปรอตรวจ' } },
+      { path: 'admin/bugs', name: 'admin-bugs', component: () => import('@/views/admin/AdminBugsView.vue'), meta: { admin: true, title: 'แจ้งปัญหา' } },
+      { path: 'admin/ideas', name: 'admin-ideas', component: () => import('@/views/admin/AdminIdeasView.vue'), meta: { admin: true, title: 'ไอเดีย' } },
+      { path: 'admin/news', name: 'admin-news', component: () => import('@/views/admin/AdminNewsView.vue'), meta: { admin: true, title: 'ประกาศ' } },
+      { path: 'admin/learn', name: 'admin-learn', component: () => import('@/views/admin/AdminLearnView.vue'), meta: { admin: true, title: 'คลิปสอน' } },
       { path: 'admin/plans', name: 'admin-plans', component: () => import('@/views/admin/AdminPlansView.vue'), meta: { admin: true, title: 'แพ็กเกจ & ราคา' } },
       { path: 'admin/settings', name: 'admin-settings', component: () => import('@/views/admin/AdminSettingsView.vue'), meta: { admin: true, title: 'ตั้งค่าร้าน' } },
     ],
@@ -98,6 +103,8 @@ router.afterEach((to) => {
   useAttentionStore().load()
   // ป๊อปอัปงานด่วน: เช็คทุกครั้งที่เปลี่ยนหน้า (เด้งซ้ำเมื่อครบ 1 ชม.)
   void useRemindersStore().onNavigate()
+  // ประกาศ: โหลดใหม่ถ้าเกิน 10 นาที (ประกาศต้องรู้ที่ออกระหว่างเปิดแอปค้างไว้ก็เด้ง)
+  void useNewsStore().load()
   if (auth.isAdmin) useAdminStore().refreshCounts()
 })
 
