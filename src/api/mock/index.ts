@@ -4,6 +4,7 @@ import { farmAttention, mockFarm } from './farm'
 import { mockReminders, reminderAttention } from './reminders'
 import { feedAttention, mockFeed } from './feed'
 import { mockWater, waterAttention } from './water'
+import { mockSales } from './sales'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo — ข้อมูลฟาร์มตัวอย่างในหน่วยความจำ (ไม่มี backend · รีเฟรชแล้วกลับเป็นค่าตั้งต้น)
@@ -142,6 +143,7 @@ export const mockApi: ApiClient = {
 
   feed: mockFeed,
   water: mockWater,
+  ...mockSales,
 
   admin: {
     overview: noAdmin,

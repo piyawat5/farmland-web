@@ -169,6 +169,27 @@ export const httpApi: ApiClient = {
     undoAct: (id) => del(`/water/actions/${id}`),
   },
 
+  sales: {
+    list: (q) => get('/sales', q),
+    get: (id) => get(`/sales/${id}`),
+    create: (input) => post('/sales', input),
+    update: (id, input) => patch(`/sales/${id}`, input),
+    done: (id, soldAt) => post(`/sales/${id}/done`, soldAt ? { soldAt } : {}),
+    cancel: (id) => post(`/sales/${id}/cancel`),
+  },
+
+  ledger: {
+    list: (q) => get('/ledger', q),
+    create: (input) => post('/ledger', input),
+    update: async (id, input) => {
+      await patch(`/ledger/${id}`, input)
+    },
+    remove: (id) => del(`/ledger/${id}`),
+    lots: () => get('/ledger/lots'),
+    electric: () => get('/ledger/electric'),
+    saveElectric: (input) => put('/ledger/electric', input),
+  },
+
   admin: {
     overview: () => get('/admin/overview'),
     users: (q) => get('/admin/users', q),

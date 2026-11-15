@@ -2,13 +2,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
-import { errorMessage } from '@/api'
-import type { BoxSide, CrabBox, EatResult, GridCrab } from '@/api/types'
+import { api, errorMessage } from '@/api'
+import type { BoxSide, CrabBox, EatResult, GridCrab, SaleDetail } from '@/api/types'
 import FeedingBar from '@/components/feed/FeedingBar.vue'
 import WaterStatusBar from '@/components/water/WaterStatusBar.vue'
 import RoundEditDialog from '@/components/feed/RoundEditDialog.vue'
 import VoiceFeedMode from '@/components/feed/VoiceFeedMode.vue'
-import type { FeedMark } from '@/components/farm/CrabGrid.vue'
+import type { FeedMark, SellMark } from '@/components/farm/CrabGrid.vue'
+import SellBar from '@/components/sale/SellBar.vue'
+import SaleDialog, { type SaleDraft } from '@/components/sale/SaleDialog.vue'
 import AttentionMark from '@/components/AttentionMark.vue'
 import AddCrabDialog from '@/components/farm/AddCrabDialog.vue'
 import CrabDialog from '@/components/farm/CrabDialog.vue'
@@ -23,13 +25,14 @@ import { useFeedingStore } from '@/stores/feeding'
 import { CRAB_TYPES, SIDE_OPTIONS, boxLabel, crabTypeOf, isCheckDue, layoutOf, rowLetter } from '@/lib/farm'
 import { fmtPieces, itemName, nextResult, resultOf, speakFood, type TapMode, type VoiceStop } from '@/lib/feed'
 import { fmtWeight } from '@/lib/format'
+import { fmtKg, isFree, matchesFilter, type SaleLine, type SellFilter } from '@/lib/sale'
 
 // ════════════════════════════════════════════════════════════════════
 //  หน้ากล่องปู (ข้อ 4.6) — หน้าที่ผู้ใช้เปิดบ่อยที่สุด
 //  ปุ่มหลัก: ➕ รับปูเข้า · 📦 ล็อตปู (⚠ ถ้ามีล็อตยังไม่ใส่ราคา)
 //  แตะกล่อง: ว่าง → เพิ่มปู · 1 ตัว → ป๊อปอัปปู · หลายตัว → เลือกตัว
 //  แถบให้อาหาร (P4): ตอนรอบเปิด แตะกล่อง = บันทึกการกิน (กินหมด → ไม่กิน → กินน้อย) / เลือกกล่องแบ่งอาหาร
-//  (ขายปู = P6, สถานะน้ำ = P5 จะมาวางในหน้านี้)
+//  สถานะน้ำ (P5) · 💰 ขายปู (P6): ผังเข้าโหมดเลือก → ลูกค้า + ราคา → จองไว้/ขายแล้ว → ใบเสร็จมีรูป
 // ════════════════════════════════════════════════════════════════════
 
 const farm = useFarmStore()
@@ -50,7 +53,9 @@ const chooser = ref<{ box: CrabBox; crabs: GridCrab[] } | null>(null)
 
 onMounted(async () => {
   await farm.ensureLoaded()
+  // ผังที่จำไว้โชว์ก่อนได้ แต่ต้องโหลดใหม่เสมอ — หน้าอื่นเปลี่ยนปูได้ (เช่น ยกเลิกการขาย/ใส่ราคาล็อตจากหน้าบัญชี)
   if (!farm.grid || farm.grid.system.id !== farm.current?.id) await farm.loadGrid()
+  else void farm.loadGrid()
   // มาจากหน้าแรก "ทำเลย"
   const action = route.query.action
   if (action === 'system') farm.openSystemDialog()
@@ -60,8 +65,17 @@ onMounted(async () => {
     // มาจากงานแจ้งเตือน "ใส่ราคาล็อต" → กางล็อตนั้นให้เลย
     focusLotId.value = route.query.lot ? Number(route.query.lot) : null
     lotsOpen.value = true
+  } else if (action === 'sell' && farm.current) startSell()
+  // มาจากหน้าบัญชี "เลือกปูบนผังใหม่" ให้ใบจอง
+  const saleQ = Number(route.query.sale)
+  if (saleQ) {
+    try {
+      await repick(await api.sales.get(saleQ))
+    } catch (e) {
+      toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+    }
   }
-  if (action) router.replace({ query: {} })
+  if (action || saleQ) router.replace({ query: {} })
 })
 
 watch(
@@ -118,7 +132,7 @@ function boxResult(boxId: number): EatResult {
 }
 
 const feedMarks = computed<Map<number, FeedMark> | undefined>(() => {
-  if (!feeding.round || tapMode.value === 'crab') return undefined
+  if (!feeding.round || tapMode.value === 'crab' || sellOn.value) return undefined
   const multiFood = feeding.roundFoods.length > 1 || tapMode.value === 'food'
   const m = new Map<number, FeedMark>()
   for (const b of grid.value?.boxes ?? []) {
@@ -200,7 +214,110 @@ async function onVoiceFinish() {
   }
 }
 
+// ── ขายปู (P6) ──
+const sellOn = ref(false)
+const sellPicked = ref<Set<number>>(new Set())
+const sellFilter = ref<SellFilter>({ type: null, minPct: null })
+const editingSale = ref<{ id: number; no: number; customer: string | null } | null>(null)
+const saleOpen = ref(false)
+const saleDraft = ref<SaleDraft | null>(null)
+const saleViewId = ref<number | null>(null)
+const editingId = computed(() => editingSale.value?.id ?? null)
+
+function startSell() {
+  sellOn.value = true
+  sellPicked.value = new Set()
+  sellFilter.value = { type: null, minPct: null }
+  editingSale.value = null
+}
+function stopSell() {
+  sellOn.value = false
+  sellPicked.value = new Set()
+  editingSale.value = null
+}
+watch(
+  () => farm.current?.id,
+  () => {
+    if (!editingSale.value) sellPicked.value = new Set()
+  },
+)
+
+const sellMarks = computed<Map<number, SellMark> | undefined>(() => {
+  if (!sellOn.value) return undefined
+  const m = new Map<number, SellMark>()
+  for (const b of grid.value?.boxes ?? []) {
+    const cs = crabsIn(b.id)
+    if (!cs.length) continue
+    const free = cs.filter((c) => isFree(c, editingId.value))
+    const picked = cs.some((c) => sellPicked.value.has(c.id))
+    m.set(b.id, { picked, dim: !picked && !free.some((c) => matchesFilter(c, sellFilter.value)) })
+  }
+  return m
+})
+const pickedCrabs = computed(() => (grid.value?.crabs ?? []).filter((c) => sellPicked.value.has(c.id)))
+const pickedWeight = computed(() => pickedCrabs.value.reduce((s, c) => s + (c.lastWeightG ?? 0), 0))
+
+function toggleSellBox(box: CrabBox) {
+  const cs = crabsIn(box.id)
+  const free = cs.filter((c) => isFree(c, editingId.value))
+  if (!free.length) {
+    const held = cs.find((c) => c.sale)?.sale
+    toast.add({ severity: 'info', summary: `กล่องนี้จองไว้ให้${held?.customer ?? 'ลูกค้า'}แล้ว (ใบที่ ${held?.no})`, life: 3000 })
+    return
+  }
+  const next = new Set(sellPicked.value)
+  const allIn = free.every((c) => next.has(c.id))
+  free.forEach((c) => (allIn ? next.delete(c.id) : next.add(c.id)))
+  sellPicked.value = next
+}
+function addPicks(ids: number[]) {
+  sellPicked.value = new Set([...sellPicked.value, ...ids])
+}
+function selectMatching() {
+  addPicks((grid.value?.crabs ?? []).filter((c) => isFree(c, editingId.value) && matchesFilter(c, sellFilter.value)).map((c) => c.id))
+}
+function toLine(c: GridCrab): SaleLine {
+  const box = grid.value?.boxes.find((b) => b.id === c.boxId)
+  return {
+    crabId: c.id,
+    name: c.name,
+    place: box && grid.value ? boxLabel(grid.value.system.layout, box.side, box.code) : '',
+    type: c.type,
+    weightG: c.lastWeightG,
+    pct: c.lastPct,
+    photoUrl: c.lastPhotoUrl,
+    lot: c.lot,
+    price: null,
+    manual: false,
+  }
+}
+function sellNext() {
+  if (!farm.current || !pickedCrabs.value.length) return
+  saleViewId.value = null
+  saleDraft.value = { systemId: farm.current.id, lines: pickedCrabs.value.map(toLine), editSaleId: editingId.value }
+  saleOpen.value = true
+}
+function openSale(id: number) {
+  crabId.value = null
+  saleDraft.value = null
+  saleViewId.value = id
+  saleOpen.value = true
+}
+/** เลือกปูบนผังใหม่ให้ใบจองเดิม */
+async function repick(s: SaleDetail) {
+  if (s.status !== 'RESERVED') return
+  if (farm.current?.id !== s.system.id) {
+    farm.select(s.system.id, false)
+    await farm.loadGrid()
+  }
+  sellOn.value = true
+  sellFilter.value = { type: null, minPct: null }
+  editingSale.value = { id: s.id, no: s.no, customer: s.customer?.name ?? null }
+  sellPicked.value = new Set(s.items.map((i) => i.crabId))
+}
+
 function onPick(box: CrabBox) {
+  if (sellOn.value) return toggleSellBox(box)
   const crabs = (grid.value?.crabs ?? []).filter((c) => c.boxId === box.id)
   if (feeding.round && crabs.length && tapMode.value === 'record') {
     setResult(
@@ -267,8 +384,21 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
       <WaterStatusBar :system-id="farm.current.id" class="mt-3" />
     </div>
 
+    <!-- โหมดขาย (P6) -->
+    <SellBar
+      v-if="sellOn && grid"
+      v-model:filter="sellFilter"
+      :crabs="grid.crabs"
+      :picked-count="sellPicked.size"
+      :editing="editingSale"
+      @pick="addPicks"
+      @select-matching="selectMatching"
+      @clear="sellPicked = new Set()"
+    />
+
     <!-- รอบให้อาหาร (P4) -->
     <FeedingBar
+      v-show="!sellOn"
       v-model:mode="tapMode"
       :picked-count="picked.size"
       :rows="rowsWithCrabs"
@@ -280,12 +410,21 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
     />
 
     <!-- ปุ่มหลัก (มือถือ: ติดขอบล่างจอ) -->
-    <div class="fd-actionbar">
-      <AttentionMark k="crabs-intake" bubble class="flex-1">
-        <Button label="รับปูเข้า" icon="pi pi-plus" size="large" class="w-full" @click="intakeOpen = true" />
+    <div v-if="sellOn" class="fd-actionbar fd-sellbar" aria-live="polite">
+      <div class="fd-sellbar-sum">
+        <b>เลือก {{ sellPicked.size }} ตัว</b>
+        <span v-if="pickedWeight" class="text-muted-color"> · {{ fmtKg(pickedWeight) }}</span>
+      </div>
+      <Button label="ยกเลิก" severity="secondary" text size="large" @click="stopSell" />
+      <Button label="ถัดไป" icon="pi pi-arrow-right" icon-pos="right" size="large" :disabled="!sellPicked.size" @click="sellNext" />
+    </div>
+    <div v-else class="fd-actionbar">
+      <AttentionMark k="crabs-intake" bubble align="start" class="flex-1">
+        <Button label="รับปูเข้า" icon="pi pi-plus" size="large" class="w-full fd-act" @click="intakeOpen = true" />
       </AttentionMark>
-      <AttentionMark k="crabs-lots" bubble class="flex-1">
-        <Button label="ล็อตปู" icon="pi pi-box" size="large" severity="secondary" class="w-full" :badge="lotsMissing ? String(lotsMissing) : undefined" badge-severity="warn" @click="openLots()" />
+      <Button label="ขายปู" icon="pi pi-wallet" size="large" severity="success" class="flex-1 fd-act" :disabled="!summary.total" @click="startSell" />
+      <AttentionMark k="crabs-lots" bubble align="end" class="flex-1">
+        <Button label="ล็อตปู" icon="pi pi-box" size="large" severity="secondary" class="w-full fd-act" :badge="lotsMissing ? String(lotsMissing) : undefined" badge-severity="warn" @click="openLots()" />
       </AttentionMark>
     </div>
 
@@ -303,13 +442,15 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
         :crabs="grid.crabs"
         :check-days="grid.checkEveryDays"
         :feed-marks="feedMarks"
+        :sell-marks="sellMarks"
         @pick="onPick"
       />
 
       <div class="fd-legend">
         <span v-for="t in CRAB_TYPES" :key="t.value"><i :style="{ background: t.color }" />{{ t.label }}</span>
         <span><i class="pi pi-exclamation-triangle text-amber-500" /> ถึงรอบเช็ค</span>
-        <span>แตะกล่องว่างเพื่อเพิ่มปู</span>
+        <span>🔖 จองไว้</span>
+        <span v-if="!sellOn">แตะกล่องว่างเพื่อเพิ่มปู</span>
       </div>
     </div>
   </div>
@@ -321,7 +462,8 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
   <RoundEditDialog v-model:round-id="editRoundId" :items="feeding.items" @saved="feeding.afterChange()" />
   <LotsDialog v-model:visible="lotsOpen" :focus-lot-id="focusLotId" />
   <AddCrabDialog v-model:box="addBox" @added="(id) => { farm.refresh(); crabId = id }" />
-  <CrabDialog v-model:crab-id="crabId" @changed="farm.refresh()" @open-lots="openLots" />
+  <CrabDialog v-model:crab-id="crabId" @changed="farm.refresh()" @open-lots="openLots" @open-sale="openSale" />
+  <SaleDialog v-model:visible="saleOpen" :draft="saleDraft" :sale-id="saleViewId" @changed="farm.refresh()" @saved="stopSell" @repick="repick" />
 
   <!-- กล่องที่มีปูหลายตัว -->
   <Dialog :visible="!!chooser" modal header="เลือกปู" :style="{ width: '26rem' }" :breakpoints="{ '480px': '94vw' }" :dismissable-mask="true" @update:visible="chooser = null">
@@ -429,6 +571,24 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
 
 .fd-grid-card {
   padding: 1rem;
+}
+
+// มือถือแคบ: 3 ปุ่มต้องอยู่แถวเดียว
+@media (max-width: 420px) {
+  .fd-actionbar :deep(.fd-act) {
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+    gap: 0.3rem;
+  }
+}
+
+.fd-sellbar {
+  align-items: center;
+}
+.fd-sellbar-sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.05rem;
 }
 
 .fd-side :deep(.p-togglebutton) {

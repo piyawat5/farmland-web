@@ -5,8 +5,11 @@ import { useAuthStore } from '@/stores/auth'
 import { crabTypeOf, daysInFarm, isCheckDue, pctLabel, rowLetter } from '@/lib/farm'
 import { fmtWeight } from '@/lib/format'
 import { resultOf } from '@/lib/feed'
+import { holdTag } from '@/lib/sale'
 
 export type FeedMark = { result?: EatResult; food?: string; picked?: boolean }
+/** โหมดขาย (P6): เลือกแล้ว · จาง (ไม่ตรงชิปกรอง / จองในใบอื่นแล้ว) */
+export type SellMark = { picked: boolean; dim: boolean }
 
 // ════════════════════════════════════════════════════════════════════
 //  ผังกล่องปู 1 ด้าน (ข้อ 4.6.1–4.6.2, 4.6.9)
@@ -27,6 +30,8 @@ const props = defineProps<{
   markedBoxIds?: Set<number>
   /** โหมดให้อาหาร (P4) ต่อกล่อง: ผลการกิน · อาหาร (ตอนแบ่งกล่องคนละอาหาร) · กล่องที่เลือกอยู่ */
   feedMarks?: Map<number, FeedMark>
+  /** โหมดขาย (P6) ต่อกล่อง */
+  sellMarks?: Map<number, SellMark>
 }>()
 const emit = defineEmits<{ pick: [CrabBox] }>()
 
@@ -49,6 +54,8 @@ type Cell = {
   crabs: GridCrab[]
   first: GridCrab | null
   due: boolean
+  /** ใบจองที่ถือปูในกล่องนี้ (P6) */
+  hold: string | null
 }
 const grid = computed<(Cell | null)[][]>(() =>
   Array.from({ length: rows.value }, (_, r) =>
@@ -56,7 +63,14 @@ const grid = computed<(Cell | null)[][]>(() =>
       const box = byPos.value.get(`${r}:${c}`)
       if (!box) return null
       const crabs = crabsByBox.value.get(box.id) ?? []
-      return { box, crabs, first: crabs[0] ?? null, due: crabs.some((c) => isCheckDue(c, props.checkDays ?? null)) }
+      const held = crabs.find((c) => c.sale)
+      return {
+        box,
+        crabs,
+        first: crabs[0] ?? null,
+        due: crabs.some((c) => isCheckDue(c, props.checkDays ?? null)),
+        hold: held?.sale ? holdTag(held.sale.customer) : null,
+      }
     }),
   ),
 )
@@ -88,7 +102,9 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
               'is-empty': !cell.first,
               'is-selected': selectedBoxId === cell.box.id,
               'is-marked': markedBoxIds?.has(cell.box.id),
-              'is-picked': feedMarks?.get(cell.box.id)?.picked,
+              'is-picked': feedMarks?.get(cell.box.id)?.picked || sellMarks?.get(cell.box.id)?.picked,
+              'is-dim': sellMarks?.get(cell.box.id)?.dim,
+              'is-sell-empty': sellMarks && !cell.first,
               [`is-eat-${feedMarks?.get(cell.box.id)?.result?.toLowerCase()}`]: !!feedMarks?.get(cell.box.id)?.result,
             }"
             :style="cell.first ? { '--type': crabTypeOf(cell.first.type).color } : undefined"
@@ -103,7 +119,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
             </template>
 
             <template v-else-if="cell.first">
-              <i v-if="cell.due && !feedMarks" class="pi pi-exclamation-triangle fd-box-due" v-tooltip.top="'ถึงรอบเช็คแล้ว'" />
+              <i v-if="cell.due && !feedMarks && !sellMarks" class="pi pi-exclamation-triangle fd-box-due" v-tooltip.top="'ถึงรอบเช็คแล้ว'" />
               <span v-if="cell.first.cableTieColor" class="fd-box-tie" :style="{ background: cell.first.cableTieColor }" />
               <span class="fd-box-weight">{{ cell.first.lastWeightG != null ? fmtWeight(cell.first.lastWeightG, auth.weightUnit) : '–' }}</span>
               <span v-if="pctLabel(cell.first.type) && cell.first.lastPct != null" class="fd-box-pct">
@@ -111,7 +127,8 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
                 <span>{{ cell.first.lastPct }}%</span>
               </span>
               <span v-else class="fd-box-kind">{{ crabTypeOf(cell.first.type).label }}</span>
-              <span class="fd-box-days">{{ daysInFarm(cell.first.lot.receivedAt) }} วัน</span>
+              <span v-if="cell.hold" class="fd-box-hold">{{ cell.hold }}</span>
+              <span v-else class="fd-box-days">{{ daysInFarm(cell.first.lot.receivedAt) }} วัน</span>
               <span v-if="cell.crabs.length > 1" class="fd-box-count">{{ cell.crabs.length }} ตัว</span>
               <template v-if="feedMarks?.get(cell.box.id)">
                 <span v-if="feedMarks.get(cell.box.id)!.result && feedMarks.get(cell.box.id)!.result !== 'ATE'" class="fd-box-eat">
@@ -120,6 +137,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
                 <span v-if="feedMarks.get(cell.box.id)!.food" class="fd-box-food" aria-hidden="true">{{ feedMarks.get(cell.box.id)!.food }}</span>
                 <i v-if="feedMarks.get(cell.box.id)!.picked" class="pi pi-check fd-box-pickmark" />
               </template>
+              <i v-if="sellMarks?.get(cell.box.id)?.picked" class="pi pi-check fd-box-pickmark" />
             </template>
 
             <i v-else class="pi pi-plus fd-box-plus" />
@@ -201,6 +219,15 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   &.is-selected {
     outline: 3px solid var(--p-primary-color);
     outline-offset: 1px;
+  }
+
+  // โหมดขาย (P6)
+  &.is-dim {
+    opacity: 0.35;
+  }
+  &.is-sell-empty {
+    opacity: 0.25;
+    pointer-events: none;
   }
 
   &.is-marked {
@@ -363,6 +390,23 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   right: 0.3rem;
   bottom: 0.25rem;
   font-size: 1rem;
+}
+.fd-box-hold {
+  max-width: 100%;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #1e3a8a;
+  background: #dbeafe;
+}
+:global(.app-dark .fd-box-hold) {
+  color: #bfdbfe;
+  background: rgba(59, 130, 246, 0.28);
 }
 .fd-box-pickmark {
   position: absolute;

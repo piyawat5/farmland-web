@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { Contact, ContactType } from '@/api/types'
@@ -11,6 +11,8 @@ import type { Contact, ContactType } from '@/api/types'
 
 const model = defineModel<number | null>({ required: true })
 const props = defineProps<{ type: ContactType; placeholder?: string }>()
+/** คู่ค้าที่เลือกอยู่ (ทั้งก้อน — เช่น ใบเสร็จต้องใช้ชื่อ + เบอร์) */
+const emit = defineEmits<{ change: [Contact | null] }>()
 
 const toast = useToast()
 const options = ref<Contact[]>([])
@@ -18,7 +20,9 @@ const word = computed(() => (props.type === 'SELLER' ? 'คนขาย' : 'ล�
 
 onMounted(async () => {
   options.value = await api.contacts.list(props.type).catch(() => [])
+  if (model.value != null) emit('change', options.value.find((o) => o.id === model.value) ?? null)
 })
+watch(model, (id) => emit('change', options.value.find((o) => o.id === id) ?? null))
 
 const dialog = ref(false)
 const name = ref('')
@@ -74,7 +78,7 @@ async function create() {
       <form class="flex flex-col gap-3" @submit.prevent="create">
         <label class="flex flex-col gap-1">
           <span>ชื่อ</span>
-          <InputText v-model="name" autofocus placeholder="เช่น พี่หนึ่ง ตลาดมหาชัย" />
+          <InputText v-model="name" autofocus :placeholder="type === 'SELLER' ? 'เช่น พี่หนึ่ง ตลาดมหาชัย' : 'เช่น คุณสมชาย ร้านอาหารทะเล'" />
         </label>
         <label class="flex flex-col gap-1">
           <span>เบอร์โทร (ไม่ใส่ก็ได้)</span>

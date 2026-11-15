@@ -10,7 +10,7 @@
 - ของ v1 ที่ยกมาใช้ต่อได้ (ไม่ผูก Vuetify): `src/lib/village/*`, `lib/receipt.ts`, `lib/imageShare.ts`, `lib/imageMontage.ts`, `lib/realtime.ts`, `lib/token.ts`, interceptor ใน `lib/api.ts`, ไอคอนขวดใน `plugins/waterBottleIcons.ts`
 - ข้อความ UI ภาษาไทย ตัวหนังสือน้อย ปุ่มใหญ่ (≥44px) พื้นทึบ ไม่มีแอนิเมชันหนัก (ห้าม `backdrop-filter`)
 
-## โครงสร้าง v2 (P1–P5)
+## โครงสร้าง v2 (P1–P6)
 ```
 src/
   api/contract.ts      — interface ApiClient (หน้าเว็บเรียกผ่านตัวนี้เท่านั้น) — เพิ่มฟีเจอร์ = เพิ่มที่นี่ก่อน
@@ -67,6 +67,20 @@ src/
                           · ?action=record|targets (จากแจ้งเตือน "วัดค่าน้ำ" / หน้าแรก)
   components/water/    — RecordDialog (ช่องใหญ่ทีละค่า → หน้าผล · ใช้แก้ผลเก่าด้วย) · AdviceList · ParamSheet (เกณฑ์ + กฎเป็นประโยคเดียว + กราฟ)
                           · TargetsDialog (ตั้งเกณฑ์ทีเดียวทุกค่า) · WaterStatusBar (แถบบนหน้ากล่องปู) · WaterBottle (ขวด SVG จาก v1) · Sparkline (เขียนเอง)
+
+  # P6 ขาย & บัญชี
+  api/mock/sales.ts    — ขาย + บัญชีของ demo (กติกาเดียวกับ backend services/sales/*) · ล็อตเก่า 12 ตัวขายหมดแล้ว 2 ใบ (กำไร ✓) · ใบจองคุณสมชาย 2 ตัว
+                          · ตัวช่วยค่าไฟตั้งไว้เดือนก่อน · รายการลงเอง 4 รายการ · แก้สถานะปูผ่าน farmMut + setSaleProvider ของ mock/farm.ts (กัน import วน)
+                          · อ่านการซื้ออาหารผ่าน feedBuys() ของ mock/feed.ts
+  lib/profit.ts        — สำเนา backend lib/profit.ts (หมวด→กลุ่ม · เดือน · shareCosts กำไรรายล็อต · electricMonthly) — แก้คู่กัน
+  lib/sale.ts          — SaleLine · priceOf (น้ำหนัก × ราคา/กก. ปัดบาท) · repriceLines (ไม่ทับตัวที่แก้เอง) · ชิปกรอง · autoPick ("ช่วยเลือกให้": % สูงสุด แล้วอยู่ในฟาร์มนานสุด) · holdTag "🔖 สมชาย"
+  lib/ledger.ts        — หมวด (ไอคอน/สี/คำง่าย) · summarize · monthLabel/monthRange · DEVICE_PRESETS (วัตต์เฉลี่ย) · exportLedgerExcel (import('xlsx') ตอนกด — แยก chunk 425 KB)
+  lib/receipt.ts       — ใบเสร็จ/ใบจองเป็นรูป PNG 1080px **วาด canvas เอง** (รูปปูทุกตัว + น้ำหนัก + % + ราคา) · lib/share.ts — แชร์ไฟล์ / คัดลอกรูป / ดาวน์โหลด
+  components/sale/     — SellBar (โหมดขายบนผัง: ชิปกรอง · ช่วยเลือกให้ · เลือกทุกตัวที่ตรง) · SaleDialog (ลูกค้า + ราคา/กก. + รายตัว + ⚠ ใส่ราคาล็อตตรงนั้น
+                          → จองไว้ก่อน/ขายแล้ว → ใบเสร็จ · เปิดใบเดิม = หน้าใบเสร็จ + ขายแล้ว/แก้ไข/ยกเลิก · "เลือกปูบนผังใหม่" ให้ใบจอง)
+  components/ledger/   — EntryDialog (ลงเอง ปุ่มใหญ่ตามหมวด) · ElectricDialog (ตัวช่วยค่าไฟ)
+  views/LedgerView.vue — เดือน ‹ › · แท็บ รายเดือน (กำไร + แยกหมวด + รายการรายวัน แตะไปต้นทาง) / กำไรรายล็อต / การขาย (ใบจอง + ใบในเดือน) · Excel (เดือน/ปี/เลือกวัน)
+                          · ?tab=lots|sales · ?action=electric
 ```
 - ⚠️ **กล่องข้อความ ⚠ ต้องแทรกใต้ปุ่ม ไม่ลอยทับ** — ตอนทดสอบเคยลอยทับปุ่มสลับด้านหน้า/หลังจนกดไม่ได้
 - ⚠️ **overlay ซ้อน Dialog ต้องดัก Esc ที่ `window` capture phase แล้ว `stopPropagation`** — Dialog ของ PrimeVue ดัก Esc ที่ document ก่อน (เคยกด Esc ปิดรูปแล้วป๊อปอัปปูปิดตาม)
@@ -83,4 +97,12 @@ src/
 - `isCheckDue(c, everyDays)` — รอบเช็คมาจาก `grid.checkEveryDays` (แจ้งเตือน "เช็คเนื้อ/ไข่ปู") · null = ปิดอยู่ ไม่ขึ้น ⚠
 - หน้าต่างสร้างระบบมีตัวเดียวใน `AppLayout` เปิดผ่าน `farm.openSystemDialog(edit?)` · หน้าแรก "ทำเลย" ส่ง `/crabs?action=system|intake|lots`
 - router: `meta.public` / (ไม่มี = ล็อกอินพอ) / `meta.needsAccess` / `meta.admin` — เมนูที่ยังไม่ทำชี้ไป `ComingSoonView` (ฟังก์ชัน `soon()` ใน router) แทนที่ทีละเฟส
+- หน้ากล่องปูโหมดขาย (P6): `sellOn` + `sellPicked` (id ปู) + `CrabGrid :sell-marks` (เลือกแล้ว / จาง) · ปูในใบจองเลือกไม่ได้ (แตะ = บอกว่าจองให้ใคร) ยกเว้นตอนแก้ใบนั้นเอง (`editingSale`) · แถบล่างแทนปุ่มหลัก "เลือก N ตัว · x กก. [ถัดไป]" · SaleDialog `@saved` = ออกจากโหมดขาย (`@changed` อย่างเดียวยังอยู่ในโหมดขาย เช่น ใส่ราคาล็อตในหน้าต่าง) · `/crabs?action=sell` · `/crabs?sale=<id>` = เลือกปูบนผังใหม่ให้ใบจอง
+- ⚠️ **InputNumber ของ PrimeVue อัปเดต v-model ตอน blur/Enter เท่านั้น** — ยอดรวม/ปุ่มที่ `:disabled` ตามค่าที่พิมพ์ ต้องฟัง `@input="(e) => x = inputNum(e.value)"` ด้วย (`lib/format.ts`) · เทส Playwright ต้องใช้ `pressSequentially` (`fill` ไม่ยิงปุ่มกด → ค่าไม่เข้า)
+- ⚠️ **วาดรูปลง canvas: SVG ที่ไม่มี width/height + `drawImage` แบบตัดบางส่วน ขยายใหญ่ = ดำทั้งกรอบ (Chrome)** → `lib/receipt.ts` วาดรูปลงผืนของมันเองก่อนค่อยตัด (`rasterize`) · รูปเดโม SVG ใส่ width/height แล้ว · ไม่ใช้ html2canvas (สะดุดสี `color-mix` ของธีม)
+- ⚠️ **AttentionMark บนปุ่มแคบ (3 ปุ่มเรียงบนมือถือ) ใช้ `align="start|end"`** — กล่องข้อความกว้างเกินปุ่มได้แต่ไม่ดันปุ่มให้กว้าง (`min-width:0` ที่ตัวครอบ) — ไม่ใส่ = ปุ่มข้างๆ โดนบีบเป็นตัวหนังสือแนวตั้ง
+- หน้ากล่องปูเปิดทุกครั้ง = โชว์ผังที่จำไว้ก่อนแล้วโหลดใหม่เบื้องหลัง (หน้าอื่นเปลี่ยนปูได้ เช่น ยกเลิกการขายจากหน้าบัญชี — เคยเห็นปูที่ยกเลิกแล้วยังหายจากผัง)
+- จำค่าส่วนตัวของการขายใน `uiPrefs`: `salePrices` (ราคา/กก. ล่าสุดต่อชนิด = ค่าเริ่มต้นใบถัดไป) · `receiptName` (ชื่อร้านบนใบ ค่าเริ่มต้น = ชื่อผู้ใช้)
+- กำไรรายล็อตที่ยังขายไม่หมด = ตัวเลขชั่วคราว → สีเทา (ไม่แดง) · ขายหมดแล้วค่อยเขียว/แดง
+- ⚠️ Vite dev: เปิดหน้าที่ใช้ component PrimeVue ตัวใหม่ครั้งแรก (เช่น ToggleSwitch ในหน้าบัญชี) = "optimized dependencies changed. reloading" → demo รีเซ็ตกลางเทส · รันเทสรอบสอง/บน build จริงไม่เกิด
 - สั่งงาน: `npm run dev` (ตัวจริง ต่อ backend :3000) · `npm run dev:demo` · `npm run build` · `npm run build:demo` (→ `dist-demo/`)

@@ -51,7 +51,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'water', name: 'water', component: () => import('@/views/WaterView.vue'), meta: { needsAccess: true, title: 'น้ำ' } },
       { path: 'feed', name: 'feed', component: () => import('@/views/FeedView.vue'), meta: { needsAccess: true, title: 'อาหารปู' } },
       { path: 'reminders', name: 'reminders', component: () => import('@/views/RemindersView.vue'), meta: { needsAccess: true, title: 'แจ้งเตือน' } },
-      soon('ledger', 'ledger', 'บัญชี', 'P6', 'pi-wallet'),
+      { path: 'ledger', name: 'ledger', component: () => import('@/views/LedgerView.vue'), meta: { needsAccess: true, title: 'บัญชี' } },
       soon('history', 'history', 'ประวัติปู', 'P7', 'pi-history'),
       soon('village', 'village', 'หมู่บ้านฟาร์ม', 'P9', 'pi-map'),
       soon('learn', 'learn', 'สอนใช้งาน', 'P8', 'pi-graduation-cap'),

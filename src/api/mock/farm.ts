@@ -11,6 +11,7 @@ import type {
   CrabStatus,
   CrabSystem,
   CrabType,
+  SaleStatus,
   SystemLayout,
 } from '../types'
 import { boxCode, boxLabel, splitByWeight } from '@/lib/farm'
@@ -47,6 +48,9 @@ type MCrab = {
   status: CrabStatus
   allocatedCost: number | null
   diedAt: string | null
+  /** ใบจอง/ใบขายที่ถือปูตัวนี้อยู่ (P6 — mock/sales.ts ดูแล) */
+  saleId: number | null
+  soldAt: string | null
   note: string | null
   deleted: boolean
   createdAt: string
@@ -65,6 +69,21 @@ const next = (k: keyof typeof db.seq) => ++db.seq[k]
 
 /** ให้ mock แจ้งเตือนอ่านข้อมูลฟาร์ม (อ่านอย่างเดียว) */
 export const farmDb = db as Readonly<typeof db>
+/** mock ขาย (P6) แก้สถานะปู/เพิ่มลูกค้าได้ */
+export const farmMut = { db, next }
+
+/** ใบขายที่ถือปู (mock/sales.ts ตั้งค่านี้ — ไม่ import กลับ กัน import วน) */
+type SaleRef = { id: number; no: number; status: SaleStatus; customer: string | null }
+let saleOf: (saleId: number) => SaleRef | null = () => null
+export function setSaleProvider(fn: (saleId: number) => SaleRef | null) {
+  saleOf = fn
+}
+function assertNotHeld(c: MCrab, what: string) {
+  const s = c.saleId ? saleOf(c.saleId) : null
+  if (!s) return
+  const kind = s.status === 'DONE' ? 'ขายไปแล้วในใบที่' : 'จองไว้ในใบที่'
+  throw new ApiError(`ปูตัวนี้${kind} ${s.no} — ${what}ไม่ได้ เอาออกจากใบก่อน`, 400)
+}
 
 /** รอบเช็คปูของระบบ — mock แจ้งเตือนตั้งค่านี้ (ไม่ import กลับ กัน import วน) */
 let checkDaysOf: (systemId: number) => number | null = () => 21
@@ -76,7 +95,7 @@ export function setCheckDaysProvider(fn: (systemId: number) => number | null) {
 function candlePhoto(pct: number, seed: number): string {
   const r = 18 + (pct / 100) * 52
   const hue = 18 + (seed % 5) * 3
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#0b0b0f"/><ellipse cx="160" cy="125" rx="120" ry="80" fill="#fff4d6" opacity=".92"/><ellipse cx="160" cy="125" rx="${(r * 1.6).toFixed(0)}" ry="${r.toFixed(0)}" fill="hsl(${hue},85%,45%)" opacity=".85"/><circle cx="${140 + (seed % 7) * 4}" cy="118" r="${(r / 4).toFixed(0)}" fill="hsl(${hue},90%,35%)" opacity=".6"/><text x="12" y="228" font-size="13" fill="#9ca3af" font-family="sans-serif">demo</text></svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect width="320" height="240" fill="#0b0b0f"/><ellipse cx="160" cy="125" rx="120" ry="80" fill="#fff4d6" opacity=".92"/><ellipse cx="160" cy="125" rx="${(r * 1.6).toFixed(0)}" ry="${r.toFixed(0)}" fill="hsl(${hue},85%,45%)" opacity=".85"/><circle cx="${140 + (seed % 7) * 4}" cy="118" r="${(r / 4).toFixed(0)}" fill="hsl(${hue},90%,35%)" opacity=".6"/><text x="12" y="228" font-size="13" fill="#9ca3af" font-family="sans-serif">demo</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
@@ -102,7 +121,10 @@ function seed() {
   const s2: Contact = { id: next('contact'), type: 'SELLER', name: 'ป้าศรี แพปู', phone: null, note: null }
   db.contacts.push(s1, s2)
 
-  const lot1: MLot = { id: next('lot'), systemId: sys.id, sellerId: s1.id, receivedAt: daysAgo(35), totalCost: 3600, costEnteredAt: daysAgo(35), note: null, createdAt: daysAgo(35) }
+  // ล็อตเก่า (60 วันก่อน) — mock/sales.ts ขายไปแล้ว 11 ตัว ตาย 1 → ดูกำไรรายล็อตที่ "ขายหมดแล้ว" ได้
+  const lot0: MLot = { id: next('lot'), systemId: sys.id, sellerId: s1.id, receivedAt: daysAgo(60), totalCost: 1200, costEnteredAt: daysAgo(60), note: null, createdAt: daysAgo(60) }
+  db.lots.push(lot0)
+  const lot1: MLot = { id: next('lot'), systemId: sys.id, sellerId: s1.id, receivedAt: daysAgo(35), totalCost: 1300, costEnteredAt: daysAgo(35), note: null, createdAt: daysAgo(35) }
   const lot2: MLot = { id: next('lot'), systemId: sys.id, sellerId: s2.id, receivedAt: daysAgo(8), totalCost: null, costEnteredAt: null, note: null, createdAt: daysAgo(8) }
   db.lots.push(lot1, lot2)
 
@@ -123,6 +145,8 @@ function seed() {
       status: 'ALIVE',
       allocatedCost: null,
       diedAt: null,
+      saleId: null,
+      soldAt: null,
       note: null,
       deleted: false,
       createdAt: lot.receivedAt,
@@ -174,6 +198,25 @@ function seed() {
     [2, 5, 'MEAT', [420], [35], [0]],
   ]
   l2.forEach(([r, c, t, w, p, g]) => add(lot2, r, c, t, w, p, g))
+  // ล็อตเก่า — แถว D + B4–B7 (ขายออกไปแล้ว กล่องเลยว่าง)
+  const l0: [number, number, CrabType, number[], number[], number[]][] = [
+    [3, 0, 'EGG', [330, 360, 380], [30, 60, 90], [0, 20, 40]],
+    [3, 1, 'EGG', [300, 330, 350], [25, 55, 85], [0, 20, 40]],
+    [3, 2, 'EGG', [360, 390, 410], [35, 65, 95], [0, 22, 40]],
+    [3, 3, 'EGG', [310, 340, 360], [30, 60, 90], [0, 20, 40]],
+    [3, 4, 'EGG', [280, 310, 330], [25, 50, 80], [0, 20, 40]],
+    [3, 5, 'MEAT', [420, 450, 480], [40, 70, 90], [0, 20, 40]],
+    [3, 6, 'EGG', [320, 345, 365], [30, 60, 90], [0, 20, 40]],
+    [3, 7, 'EGG', [300, 325, 350], [25, 55, 85], [0, 20, 50]],
+    [1, 3, 'EGG', [310, 335, 355], [30, 55, 85], [0, 20, 50]],
+    [1, 4, 'MEAT', [400, 430, 455], [35, 65, 85], [0, 20, 50]],
+    [1, 5, 'EGG', [290, 320, 340], [25, 55, 80], [0, 20, 50]],
+  ]
+  l0.forEach(([r, c, t, w, p, g]) => add(lot0, r, c, t, w, p, g))
+  const dead0 = add(lot0, 1, 6, 'EGG', [290], [20], [0])
+  dead0.status = 'DEAD'
+  dead0.diedAt = daysAgo(45)
+  allocate(lot0.id)
   allocate(lot1.id)
   allocate(lot2.id)
 }
@@ -232,6 +275,7 @@ function detail(id: number): CrabDetail {
   const sys = findSystem(c.systemId)
   const lot = db.lots.find((l) => l.id === c.lotId)!
   const seller = sellerOf(lot.sellerId)
+  const sale = c.saleId ? saleOf(c.saleId) : null
   return clone({
     id: c.id,
     code: c.code,
@@ -244,9 +288,11 @@ function detail(id: number): CrabDetail {
     allocatedCost: c.allocatedCost,
     ...lastOf(c.id),
     diedAt: c.diedAt,
+    soldAt: c.soldAt,
     note: c.note,
     createdAt: c.createdAt,
     systemId: c.systemId,
+    sale,
     box: box ? { id: box.id, side: box.side, code: box.code } : null,
     system: { id: sys.id, name: sys.name, layout: sys.layout },
     lot: { id: lot.id, receivedAt: lot.receivedAt, totalCost: lot.totalCost, seller: seller ? { id: seller.id, name: seller.name } : null },
@@ -342,6 +388,10 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
             cableTieColor: c.cableTieColor,
             ...lastOf(c.id),
             lot: { id: lot.id, receivedAt: lot.receivedAt, costMissing: lot.totalCost == null },
+            sale: (() => {
+              const sl = c.saleId ? saleOf(c.saleId) : null
+              return sl && sl.status === 'RESERVED' ? { id: sl.id, no: sl.no, customer: sl.customer } : null
+            })(),
           }
         })
       return clone({ system: s, checkEveryDays: checkDaysOf(id), boxes, crabs })
@@ -443,6 +493,8 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
         status: 'ALIVE',
         allocatedCost: null,
         diedAt: null,
+        saleId: null,
+        soldAt: null,
         note: input.note ?? null,
         deleted: false,
         createdAt: new Date().toISOString(),
@@ -466,6 +518,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
       if (input.boxId) {
         const box = db.boxes.find((b) => b.id === input.boxId && b.active)
         if (!box) throw new ApiError('ไม่พบกล่องนี้', 400)
+        if (box.systemId !== c.systemId) assertNotHeld(c, 'ย้ายไปอีกระบบ')
         c.boxId = box.id
         c.systemId = box.systemId
       }
@@ -485,6 +538,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
     setDead: async (id, dead) => {
       await wait()
       const c = findCrab(id)
+      assertNotHeld(c, dead ? 'บันทึกว่าตาย' : 'เปลี่ยนสถานะ')
       c.status = dead ? 'DEAD' : 'ALIVE'
       c.diedAt = dead ? new Date().toISOString() : null
       return detail(id)
@@ -492,6 +546,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
     remove: async (id) => {
       await wait()
       const c = findCrab(id)
+      assertNotHeld(c, 'ลบ')
       c.deleted = true
       allocate(c.lotId)
     },

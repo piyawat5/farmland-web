@@ -222,6 +222,8 @@ export interface GridCrab {
   lastPhotoUrl: string | null
   lastCheckedAt: string | null
   lot: { id: number; receivedAt: string; costMissing: boolean }
+  /** ใบจองที่ถือปูตัวนี้อยู่ (P6) → ป้าย 🔖 ชื่อลูกค้า · เลือกขายซ้ำไม่ได้ */
+  sale: { id: number; no: number; customer: string | null } | null
 }
 
 export interface SystemGrid {
@@ -294,9 +296,12 @@ export interface CrabDetail {
   lastPhotoUrl: string | null
   lastCheckedAt: string | null
   diedAt: string | null
+  soldAt: string | null
   note: string | null
   createdAt: string
   systemId: number
+  /** ใบจอง/ใบขายที่ถือปูตัวนี้อยู่ (P6) */
+  sale: { id: number; no: number; status: SaleStatus; customer: string | null } | null
   box: { id: number; side: BoxSide; code: string } | null
   system: { id: number; name: string; layout: SystemLayout }
   lot: { id: number; receivedAt: string; totalCost: number | null; seller: { id: number; name: string } | null }
@@ -713,4 +718,138 @@ export interface WaterParamInput {
   min?: number | null
   max?: number | null
   active?: boolean
+}
+
+// ── ขาย & บัญชี (P6) ────────────────────────────────────────────────
+
+export type SaleStatus = 'RESERVED' | 'DONE' | 'CANCELLED'
+
+export interface SaleItem {
+  id: number
+  crabId: number
+  price: number
+  /** ราคา/กก. ที่ใช้คิด — null = ใส่ราคาตัวนี้เอง */
+  pricePerKg: number | null
+  /** สำเนา ณ วันขาย */
+  name: string
+  place: string
+  type: CrabType
+  weightG: number | null
+  pct: number | null
+  photoUrl: string | null
+  /** ต้นทุนปูตัวนี้ (แบ่งจากราคาล็อต) — null = ล็อตยังไม่ใส่ราคา */
+  cost: number | null
+  crabStatus: CrabStatus
+  lot: { id: number; receivedAt: string; costMissing: boolean }
+}
+
+export interface SaleDetail {
+  id: number
+  no: number
+  status: SaleStatus
+  system: { id: number; name: string }
+  customer: { id: number; name: string; phone: string | null } | null
+  total: number
+  reservedAt: string | null
+  soldAt: string | null
+  cancelledAt: string | null
+  note: string | null
+  createdAt: string
+  items: SaleItem[]
+}
+
+export interface SaleRow {
+  id: number
+  no: number
+  status: SaleStatus
+  system: { id: number; name: string }
+  customer: { id: number; name: string; phone: string | null } | null
+  total: number
+  count: number
+  weightG: number
+  photos: string[]
+  reservedAt: string | null
+  soldAt: string | null
+  cancelledAt: string | null
+  createdAt: string
+}
+
+export interface SaleItemInput {
+  crabId: number
+  price: number
+  pricePerKg?: number | null
+}
+
+export interface SaleInput {
+  systemId: number
+  status: 'RESERVED' | 'DONE'
+  customerId?: number | null
+  soldAt?: string
+  note?: string | null
+  items: SaleItemInput[]
+}
+
+export type LedgerGroup = 'DIRECT' | 'INDIRECT' | 'INCOME'
+/** CRAB / SALE = ระบบลงให้เท่านั้น */
+export type LedgerCat = 'CRAB' | 'FEED' | 'SUBSTANCE' | 'ELECTRIC' | 'WATER' | 'EQUIPMENT' | 'LABOR' | 'OTHER' | 'SALE' | 'INCOME'
+export type ManualCat = Exclude<LedgerCat, 'CRAB' | 'SALE'>
+export type LedgerSource = 'LOT' | 'FEED' | 'SALE' | 'MANUAL' | 'ELECTRIC'
+
+export interface LedgerRow {
+  /** "sale:12" "lot:5" "feed:33" "m:7" */
+  key: string
+  source: LedgerSource
+  category: LedgerCat
+  group: LedgerGroup
+  amount: number
+  at: string
+  title: string
+  detail: string | null
+  /** id ต้นทาง (ใบขาย / ล็อต / การซื้ออาหาร / รายการที่ลงเอง) */
+  refId: number
+  systemName: string | null
+}
+
+export interface EntryInput {
+  category: ManualCat
+  amount: number
+  at: string
+  note?: string | null
+}
+
+export interface LotProfit {
+  lotId: number
+  systemId: number
+  systemName: string
+  receivedAt: string
+  seller: string | null
+  crabs: number
+  sold: number
+  dead: number
+  alive: number
+  reserved: number
+  cost: number | null
+  costMissing: boolean
+  revenue: number
+  /** ส่วนแบ่งค่าอาหาร + ค่าฟาร์ม (ประมาณ) */
+  shared: number
+  profit: number
+  /** ขาย/ตายหมดแล้ว */
+  finished: boolean
+}
+
+export interface ElectricDevice {
+  key: string
+  name: string
+  watts: number
+  qty: number
+  hours: number
+}
+
+export interface ElectricSetup {
+  devices: ElectricDevice[]
+  rate: number
+  active: boolean
+  startMonth: string
+  monthly: number
 }

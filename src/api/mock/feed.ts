@@ -98,8 +98,12 @@ function seed() {
   shell.qty = 80
   shell.stockSet = true
   fdb.moves.push(
-    { id: ++fdb.seq.move, itemId: fish.id, kind: 'BUY', qty: 150, priceTHB: 450, roundId: null, note: null, at: addDays(today, -8) },
-    { id: ++fdb.seq.move, itemId: shell.id, kind: 'BUY', qty: 80, priceTHB: 400, roundId: null, note: null, at: addDays(today, -8) },
+    // ซื้อเก่าๆ (บัญชี P6 จะเห็นค่าอาหารย้อนหลัง)
+    { id: ++fdb.seq.move, itemId: fish.id, kind: 'BUY', qty: 150, priceTHB: 180, roundId: null, note: null, at: addDays(today, -38) },
+    { id: ++fdb.seq.move, itemId: shell.id, kind: 'BUY', qty: 80, priceTHB: 160, roundId: null, note: null, at: addDays(today, -38) },
+    { id: ++fdb.seq.move, itemId: fish.id, kind: 'BUY', qty: 150, priceTHB: 180, roundId: null, note: null, at: addDays(today, -23) },
+    { id: ++fdb.seq.move, itemId: fish.id, kind: 'BUY', qty: 150, priceTHB: 180, roundId: null, note: null, at: addDays(today, -8) },
+    { id: ++fdb.seq.move, itemId: shell.id, kind: 'BUY', qty: 80, priceTHB: 160, roundId: null, note: null, at: addDays(today, -8) },
   )
   const crabs = aliveCrabs(sys.id)
   for (let back = 6; back >= 1; back--) {
@@ -117,6 +121,17 @@ function seed() {
     r.fedAt = r.dueAt
     closeRound(r, back === 1, back === 1 ? addDays(r.dueAt, 1) : new Date(+r.dueAt + 14 * 3600_000))
   }
+}
+
+/** การซื้ออาหารที่ใส่ราคา — บัญชี (mock/sales.ts) อ่านไปลงเป็น "ต้นทุนปู: อาหาร" */
+export function feedBuys() {
+  seed()
+  return fdb.moves
+    .filter((m) => m.kind === 'BUY' && m.priceTHB != null)
+    .map((m) => {
+      const it = fdb.items.find((i) => i.id === m.itemId)
+      return { id: m.id, at: m.at, qty: m.qty, priceTHB: m.priceTHB!, note: m.note, itemName: it?.name ?? '', unit: it?.unit ?? '' }
+    })
 }
 
 /** เหมือน syncFeeding ของ backend */

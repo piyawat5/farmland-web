@@ -21,7 +21,7 @@ import CheckFields from './CheckFields.vue'
 // ════════════════════════════════════════════════════════════════════
 
 const crabId = defineModel<number | null>('crabId', { required: true })
-const emit = defineEmits<{ changed: []; openLots: [lotId: number] }>()
+const emit = defineEmits<{ changed: []; openLots: [lotId: number]; openSale: [saleId: number] }>()
 
 const auth = useAuthStore()
 const farm = useFarmStore()
@@ -304,6 +304,14 @@ function removeCrab() {
         </div>
       </div>
 
+      <!-- อยู่ในใบจอง/ใบขาย (P6) -->
+      <div v-if="crab.sale" class="fd-held">
+        <span class="flex-1">
+          🔖 {{ crab.sale.status === 'DONE' ? 'ขายแล้ว' : 'จองไว้ให้' }}<b v-if="crab.sale.customer"> {{ crab.sale.customer }}</b> (ใบที่ {{ crab.sale.no }})
+        </span>
+        <Button :label="crab.sale.status === 'DONE' ? 'ดูใบเสร็จ' : 'ดูใบจอง'" size="small" severity="info" outlined @click="emit('openSale', crab.sale.id)" />
+      </div>
+
       <!-- ล็อต / ต้นทุน -->
       <div class="fd-lot">
         <div>
@@ -403,14 +411,24 @@ function removeCrab() {
       <div v-if="mode === 'none'" class="fd-actions">
         <Button label="แก้ข้อมูลปู" icon="pi pi-pencil" severity="secondary" outlined @click="startEditCrab" />
         <Button v-if="crab.status === 'ALIVE'" label="ย้ายกล่อง" icon="pi pi-arrows-h" severity="secondary" outlined @click="startMove" />
-        <Button v-if="crab.status === 'ALIVE'" label="ปูตาย" icon="pi pi-times-circle" severity="danger" outlined @click="markDead(true)" />
-        <Button label="ลบ (บันทึกผิด)" icon="pi pi-trash" severity="danger" text @click="removeCrab" />
+        <!-- ปูในใบจอง: ตาย/ลบไม่ได้จนกว่าจะเอาออกจากใบ (backend กันไว้ด้วย) -->
+        <Button v-if="crab.status === 'ALIVE' && !crab.sale" label="ปูตาย" icon="pi pi-times-circle" severity="danger" outlined @click="markDead(true)" />
+        <Button v-if="!crab.sale" label="ลบ (บันทึกผิด)" icon="pi pi-trash" severity="danger" text @click="removeCrab" />
       </div>
     </div>
   </Dialog>
 </template>
 
 <style scoped lang="scss">
+.fd-held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, #3b82f6 14%, var(--surface-card));
+}
 .fd-tie-dot {
   width: 1rem;
   height: 1rem;

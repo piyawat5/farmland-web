@@ -20,6 +20,16 @@ export function fmtWeight(g: number | null | undefined, unit: WeightUnit): strin
   return `${Math.round(v).toLocaleString('th-TH')} ก.`
 }
 
+/**
+ * ค่าจาก event `@input` ของ InputNumber (PrimeVue อัปเดต v-model ตอน blur/Enter เท่านั้น
+ * → ยอดรวม/ปุ่มที่ต้องเปลี่ยนทันทีระหว่างพิมพ์ ต้องฟัง @input แล้วใช้ตัวนี้แปลงค่า)
+ */
+export function inputNum(v: unknown): number | null {
+  if (v == null || v === '' || v === '-') return null
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 // ── เงิน ──
 export function fmtBaht(n: number | null | undefined): string {
   if (n == null) return '-'

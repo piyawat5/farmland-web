@@ -25,6 +25,15 @@ import type {
   WaterState,
   WaterSummary,
   WaterTestRow,
+  ElectricDevice,
+  ElectricSetup,
+  EntryInput,
+  LedgerRow,
+  LotProfit,
+  SaleDetail,
+  SaleInput,
+  SaleItemInput,
+  SaleRow,
   StockMove,
   GrantInput,
   LotDetail,
@@ -201,6 +210,33 @@ export interface ApiClient {
     /** "ใส่แล้ว ✓" / "รับทราบ ✓" — amount = ใส่จริงเท่าไร (ไม่ส่ง = ตามที่แนะนำ) */
     act(input: { testId: number; paramId: number; amount?: number | null }): Promise<void>
     undoAct(actionId: number): Promise<void>
+  }
+
+  // ── ขาย & บัญชี (P6) ──
+  sales: {
+    /** ใบจองทั้งหมด + ใบที่ขาย/ยกเลิกในช่วง from..to ("YYYY-MM-DD" รวมวัน to) */
+    list(q: { from: string; to: string }): Promise<SaleRow[]>
+    get(id: number): Promise<SaleDetail>
+    /** จองไว้ก่อน / ขายแล้ว — ปูที่ถูกจองไปแล้ว = error (กัน 2 เครื่องขายตัวเดียวกัน) */
+    create(input: SaleInput): Promise<SaleDetail>
+    /** items = รายการทั้งชุดใหม่ (ตัวที่หายไป = ปล่อยกลับเข้าผัง) */
+    update(id: number, input: { customerId?: number | null; soldAt?: string; note?: string | null; items?: SaleItemInput[] }): Promise<SaleDetail>
+    /** ใบจอง → ขายแล้ว */
+    done(id: number, soldAt?: string): Promise<SaleDetail>
+    /** ยกเลิก → ปูกลับเข้ากล่องเดิม */
+    cancel(id: number): Promise<SaleDetail>
+  }
+
+  ledger: {
+    /** ซื้อปู/ซื้ออาหาร/ขายปู (ระบบลงให้) + ที่ลงเอง + ค่าไฟจากตัวช่วย ช่วง from..to (รวมวัน to) */
+    list(q: { from: string; to: string }): Promise<LedgerRow[]>
+    create(input: EntryInput): Promise<{ id: number }>
+    update(id: number, input: Partial<EntryInput>): Promise<void>
+    remove(id: number): Promise<void>
+    /** กำไรรายล็อต */
+    lots(): Promise<LotProfit[]>
+    electric(): Promise<ElectricSetup | null>
+    saveElectric(input: { devices: ElectricDevice[]; rate: number; active: boolean }): Promise<ElectricSetup>
   }
 
   admin: {
