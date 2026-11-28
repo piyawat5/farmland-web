@@ -176,10 +176,10 @@ const today = new Date()
       <div v-if="aiPending" class="fd-ai"><ProgressSpinner style="width: 1.2rem; height: 1.2rem" /> AI กำลังดูรูป…</div>
       <div v-else-if="ai" class="fd-ai">
         <template v-if="ai.usable && ai.pct != null">
-          <span>🤖 AI ว่า <b>{{ ai.pct }}%</b> ({{ CONFIDENCE_LABEL[ai.confidence] }}) — {{ ai.reason }}</span>
+          <span>🤖 AI ว่า <b>{{ ai.pct }}%</b> ({{ CONFIDENCE_LABEL[ai.confidence] }}) {{ ai.reason }}</span>
           <Button v-if="pct !== ai.pct" :label="`ใช้ ${ai.pct}%`" size="small" severity="secondary" @click="useAi" />
         </template>
-        <span v-else>🤖 AI ดูรูปนี้ไม่ออก — {{ ai.reason }}</span>
+        <span v-else>🤖 AI ดูรูปนี้ไม่ออก {{ ai.reason }}</span>
         <span v-if="ai.referenceCount < 5" class="text-sm text-muted-color w-full">
           AI ยังไม่ค่อยรู้จักฟาร์มคุณ (มีรูปตัวอย่าง {{ ai.referenceCount }} รูป) ตรวจตัวเลขก่อนบันทึกนะครับ
         </span>

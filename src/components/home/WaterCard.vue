@@ -30,7 +30,8 @@ function go(r: { id: number; view: WaterView | null }) {
   <HomeCard v-if="farm.systems.length" icon="💧" title="สถานะน้ำ" to="/water" more="หน้าน้ำ" :loading="loading">
     <div class="flex flex-col gap-2">
       <button v-for="r in rows" :key="r.id" type="button" class="fd-wrow" :class="`is-${r.view?.tone ?? 'muted'}`" @click="go(r)">
-        <span class="fd-wrow-icon" aria-hidden="true">{{ r.view?.icon ?? '💧' }}</span>
+        <i v-if="r.view?.icon === '⚠'" class="pi pi-exclamation-triangle fd-wrow-icon" aria-hidden="true" />
+        <span v-else class="fd-wrow-icon" aria-hidden="true">{{ r.view?.icon ?? '💧' }}</span>
         <span class="fd-wrow-main">
           <span v-if="rows.length > 1" class="fd-wrow-sys">{{ r.name }}</span>
           <span class="fd-wrow-text">{{ r.view?.text ?? 'ยังไม่ได้วัดค่าไหนเลย' }}</span>
@@ -66,6 +67,15 @@ function go(r: { id: number; view: WaterView | null }) {
   }
   &.is-muted {
     background: color-mix(in srgb, #0ea5e9 10%, var(--surface-card));
+  }
+  &.is-setup {
+    background: color-mix(in srgb, #f59e0b 14%, var(--surface-card));
+    .fd-wrow-icon {
+      color: #f59e0b;
+    }
+  }
+  &.is-warn .pi {
+    color: #f59e0b;
   }
   &.is-ok .fd-wrow-icon {
     color: #16a34a;

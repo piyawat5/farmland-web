@@ -226,7 +226,7 @@ async function saveLotCost(lotId: number) {
   try {
     await api.lots.update(lotId, { totalCost: v })
     lines.value = lines.value.map((l) => (l.lot.id === lotId ? { ...l, lot: { ...l.lot, costMissing: false } } : l))
-    toast.add({ severity: 'success', summary: 'ใส่ราคาล็อตแล้ว — แบ่งต้นทุนให้ปูทุกตัวในล็อตแล้ว', life: 3000 })
+    toast.add({ severity: 'success', summary: 'ใส่ราคาล็อตแล้ว แบ่งต้นทุนให้ปูทุกตัวในล็อตแล้ว', life: 3000 })
     emit('changed')
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
@@ -295,7 +295,7 @@ async function share() {
 async function copy() {
   if (!blob) return
   const ok = await copyBlob(blob)
-  toast.add(ok ? { severity: 'success', summary: 'คัดลอกรูปแล้ว — วางในแชทได้เลย', life: 2500 } : { severity: 'warn', summary: 'เครื่องนี้คัดลอกรูปไม่ได้ — กดดาวน์โหลดแทน', life: 4000 })
+  toast.add(ok ? { severity: 'success', summary: 'คัดลอกรูปแล้ว วางในแชทได้เลย', life: 2500 } : { severity: 'warn', summary: 'เครื่องนี้คัดลอกรูปไม่ได้ กดดาวน์โหลดแทน', life: 4000 })
 }
 function download() {
   if (blob) downloadBlob(blob, fileName.value)
@@ -307,7 +307,7 @@ async function markDone() {
   try {
     adopt(await api.sales.done(sale.value.id))
     emit('changed')
-    toast.add({ severity: 'success', summary: `ขายแล้ว ${fmtBaht(sale.value!.total)} — ลงบัญชีให้แล้ว`, life: 3000 })
+    toast.add({ severity: 'success', summary: `ขายแล้ว ${fmtBaht(sale.value!.total)} ลงบัญชีให้แล้ว`, life: 3000 })
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 5000 })
   } finally {
@@ -330,7 +330,7 @@ function cancelSale() {
       try {
         adopt(await api.sales.cancel(s.id))
         emit('changed')
-        toast.add({ severity: 'success', summary: reserved ? 'ยกเลิกการจองแล้ว' : 'ยกเลิกการขายแล้ว — ปูกลับเข้ากล่องเดิม', life: 3000 })
+        toast.add({ severity: 'success', summary: reserved ? 'ยกเลิกการจองแล้ว' : 'ยกเลิกการขายแล้ว ปูกลับเข้ากล่องเดิม', life: 3000 })
       } catch (e) {
         toast.add({ severity: 'error', summary: errorMessage(e), life: 5000 })
       } finally {
@@ -368,7 +368,7 @@ const now = () => new Date()
     <!-- ── ขั้น 2: ลูกค้า + ราคา ── -->
     <div v-else-if="step === 'form'" class="flex flex-col gap-4">
       <section class="flex flex-col gap-2">
-        <span class="fd-label">ลูกค้า <span class="fd-hint">— จองต้องเลือก · ขายหน้าฟาร์มไม่ใส่ก็ได้</span></span>
+        <span class="fd-label">ลูกค้า <span class="fd-hint">จองต้องเลือก · ขายหน้าฟาร์มไม่ใส่ก็ได้</span></span>
         <SelectOrCreate v-model="customerId" type="CUSTOMER" placeholder="เลือกลูกค้า หรือกด + เพิ่มใหม่" @change="(c) => (customer = c)" />
       </section>
 
@@ -392,7 +392,7 @@ const now = () => new Date()
             <span class="text-muted-color">บาท/กก.</span>
           </label>
         </div>
-        <span class="fd-hint">ระบบคิดราคาแต่ละตัวจากน้ำหนักให้ — แก้ทีละตัวได้</span>
+        <span class="fd-hint">ระบบคิดราคาแต่ละตัวจากน้ำหนักให้ แก้ทีละตัวได้</span>
       </section>
 
       <section class="flex flex-col gap-2">
@@ -408,7 +408,7 @@ const now = () => new Date()
                 {{ l.name }}<span v-if="l.place && l.place !== l.name" class="text-muted-color font-normal"> · {{ l.place }}</span>
               </div>
               <div class="text-sm text-muted-color">{{ facts(l) }}</div>
-              <div v-if="l.weightG == null" class="text-sm fd-warn-text">ไม่มีน้ำหนัก — ใส่ราคาเอง</div>
+              <div v-if="l.weightG == null" class="text-sm fd-warn-text">ไม่มีน้ำหนัก ใส่ราคาเอง</div>
               <button v-else-if="l.manual && perKg[l.type]" type="button" class="fd-link text-sm" @click="resetPrice(l)">คิดตามน้ำหนัก</button>
             </div>
             <InputNumber
@@ -435,7 +435,7 @@ const now = () => new Date()
       <section v-if="costMissing.length" class="fd-costwarn">
         <div class="flex items-start gap-2">
           <i class="pi pi-exclamation-triangle mt-1" />
-          <span>ปู {{ costMissingCount }} ตัวยังไม่มีต้นทุน กำไรจะไม่ถูกต้อง — ใส่ราคาล็อตตรงนี้ได้เลย (ไม่ใส่ก็ขายได้)</span>
+          <span>ปู {{ costMissingCount }} ตัวยังไม่มีต้นทุน กำไรจะไม่ถูกต้อง ใส่ราคาล็อตตรงนี้ได้เลย (ไม่ใส่ก็ขายได้)</span>
         </div>
         <div v-for="c in costMissing" :key="c.lotId" class="fd-costrow">
           <span class="fd-costrow-text">ล็อต{{ fmtDayLong(c.receivedAt) }} <span class="text-muted-color">({{ c.n }} ตัวในใบนี้)</span></span>
@@ -460,7 +460,7 @@ const now = () => new Date()
         <span>{{ lines.length }} ตัว<template v-if="weight"> · {{ fmtKg(weight) }}</template></span>
         <b>{{ fmtBaht(total) }}</b>
       </div>
-      <div v-if="missingPrice" class="fd-warn-text text-sm">ยังไม่มีราคา {{ missingPrice }} ตัว — ใส่ราคา/กก. หรือใส่ราคาตัวนั้นเอง</div>
+      <div v-if="missingPrice" class="fd-warn-text text-sm">ยังไม่มีราคา {{ missingPrice }} ตัว ใส่ราคา/กก. หรือใส่ราคาตัวนั้นเอง</div>
     </div>
 
     <!-- ── ขั้น 3: ใบเสร็จ ── -->

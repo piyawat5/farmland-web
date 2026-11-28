@@ -52,10 +52,27 @@ export function rowLetter(i: number): string {
 }
 export const boxCode = (row: number, col: number) => `${rowLetter(row)}${col + 1}`
 
-/** "A1" หรือ "หน้า A1"/"หลัง A1" (คอนโดหน้า-หลัง) — ตรงกับชื่อเริ่มต้นของปูที่ backend ตั้งให้ */
-export function boxLabel(layout: SystemLayout, side: BoxSide, code: string): string {
-  if (layout !== 'CONDO_DOUBLE') return code
-  return `${side === 'FRONT' ? 'หน้า' : 'หลัง'} ${code}`
+/**
+ * รหัสกล่องตามด้าน (สำเนา backend system.service sideBoxCode — แก้คู่กัน)
+ * คอนโดหน้า-หลัง: ด้านหลังต่อตัวอักษรจากด้านหน้า (หน้า 4 ชั้น A-D → หลัง E-H) รหัสไม่ซ้ำทั้งระบบ
+ */
+export const sideBoxCode = (side: BoxSide, rows: number, row: number, col: number) => boxCode(side === 'BACK' ? rows + row : row, col)
+
+/** "E12" → "E" */
+export const rowOfCode = (code: string) => code.replace(/\d+$/, '')
+
+/** ชื่อกล่องที่โชว์ = รหัส (ไม่ซ้ำทั้งระบบแล้ว ไม่ต้องเติม "หน้า/หลัง") — ตรงกับชื่อเริ่มต้นของปูที่ backend ตั้งให้ */
+export function boxLabel(_layout: SystemLayout, _side: BoxSide, code: string): string {
+  return code
+}
+
+/** "A-D" ของกล่องชุดหนึ่ง (ใช้บอกช่วงแถวของแต่ละด้าน) */
+export function rowRange(boxes: { row: number; code: string }[]): string {
+  if (!boxes.length) return ''
+  const sorted = [...boxes].sort((a, b) => a.row - b.row)
+  const a = rowOfCode(sorted[0].code)
+  const b = rowOfCode(sorted[sorted.length - 1].code)
+  return a === b ? a : `${a}-${b}`
 }
 
 /** รอบเช็คเนื้อ/ไข่ค่าเริ่มต้น — ของจริงอ่านจากแจ้งเตือน "เช็คเนื้อ/ไข่ปู" (SystemGrid.checkEveryDays) */

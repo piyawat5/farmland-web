@@ -4,9 +4,31 @@ import { joinVillage, onVillageInbox, subscribeFeeding } from './realtime'
 
 // ตัวจริง — ยิง backend ตาม API.md
 const get = async <T>(url: string, params?: object) => (await http.get<T>(url, { params })).data
-const post = async <T>(url: string, body?: unknown) => (await http.post<T>(url, body ?? {})).data
-const patch = async <T>(url: string, body: unknown) => (await http.patch<T>(url, body)).data
-const put = async <T>(url: string, body: unknown) => (await http.put<T>(url, body)).data
+
+// ── กันกดซ้ำ ──────────────────────────────────────────────────────────
+// คำขอเขียนที่ "เหมือนกันทุกตัวอักษร" ระหว่างที่ตัวแรกยังไม่ตอบ = ใช้คำตอบของตัวแรก ไม่ยิงซ้ำ
+// เจอจริงตอนทดสอบ: แตะปุ่มสร้างระบบ/ส่งสลิป 2 ครั้งเร็วๆ ได้ 2 แถว (แจ้งเตือนขึ้นซ้ำทุกเรื่อง)
+// ยกเว้นปุ่มสลับ (❤) ที่ตั้งใจกดซ้ำได้ · ปุ่มในหน้าจอยังต้องกันซ้ำเองด้วย (คำขอที่มีรูปแนบไม่ผ่านตรงนี้)
+const inflight = new Map<string, Promise<unknown>>()
+const TOGGLES = /\/like$/
+function once<T>(method: string, url: string, body: unknown, run: () => Promise<T>): Promise<T> {
+  if (TOGGLES.test(url)) return run()
+  let key: string
+  try {
+    key = `${method} ${url} ${JSON.stringify(body ?? {})}`
+  } catch {
+    return run()
+  }
+  const running = inflight.get(key) as Promise<T> | undefined
+  if (running) return running
+  const p = run().finally(() => inflight.delete(key))
+  inflight.set(key, p)
+  return p
+}
+
+const post = <T>(url: string, body?: unknown) => once('POST', url, body, async () => (await http.post<T>(url, body ?? {})).data)
+const patch = <T>(url: string, body: unknown) => once('PATCH', url, body, async () => (await http.patch<T>(url, body)).data)
+const put = <T>(url: string, body: unknown) => once('PUT', url, body, async () => (await http.put<T>(url, body)).data)
 const del = async (url: string) => {
   await http.delete(url)
 }
@@ -120,8 +142,8 @@ export const httpApi: ApiClient = {
     buy: async (id, input) => {
       await post(`/feed/items/${id}/buy`, input)
     },
-    recount: async (id, qty) => {
-      await post(`/feed/items/${id}/count`, { qty })
+    recount: async (id, input) => {
+      await post(`/feed/items/${id}/count`, input)
     },
     moves: (id) => get(`/feed/items/${id}/moves`),
     plan: (systemId) => get('/feed/plan', { systemId }),

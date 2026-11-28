@@ -2,25 +2,34 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { EatResult } from '@/api/types'
 import { RESULTS, resultOf, speakCode, type VoiceStop } from '@/lib/feed'
-import { canSpeak, keepScreenOn, releaseScreen, speak, stopSpeaking, thaiVoices } from '@/lib/speech'
+import { canSpeak, currentThaiVoice, keepScreenOn, releaseScreen, speak, stopSpeaking, thaiVoices } from '@/lib/speech'
 
 // ════════════════════════════════════════════════════════════════════
 //  โหมดเสียงนำทาง (ข้อ 4.6.8.2.1) — จอเต็ม ตัวใหญ่ ไม่ต้องจ้องจอ
 //  feed    : "กล่อง เอ 1 ปลา 1 ชิ้น · รอบก่อนกินน้อย" → ไปกล่องถัดไปเองตามเวลาที่ตั้ง (หรือแตะตรงไหนก็ได้ = ถัดไป)
 //  collect : "กล่อง เอ 1" + ปุ่มใหญ่ ไม่กิน / กินน้อย · ไม่แตะ = กินหมด
 //  ข้ามกล่องว่างให้เอง (stops มีแต่กล่องที่มีปู) · เรียงตามผังจริง ด้านหน้าก่อน · จอไม่ดับ (Wake Lock)
+//  ไม่พูด "ด้านหน้า/ด้านหลัง" แล้ว (เครื่องอ่านเพี้ยนเป็น "ด๊านน้า") — รหัสกล่องไม่ซ้ำกันแล้ว ด้านหลังเป็น E, F, … เอง
+//  ค่าเริ่มต้น (ผู้ใช้ทดสอบ 2026-11-17): รอ 3 วิ · พูดช้าลงนิด 0.85 (1.0 ฟังรีบเกินไป)
+//
+//  ⚠️ เปิดด้วย ref.start(kind) "ในฟังก์ชันที่รับการแตะ" เท่านั้น (ไม่ใช่ v-model + watch) — ประโยคแรกต้องพูดในจังหวะแตะ
+//     ไม่งั้นมือถือเงียบทั้งรอบ (ดู lib/speech.ts) · เครื่องที่ไม่ยอมให้พูดเองตอนเปลี่ยนกล่อง → หยุดเดินเอง + บอกให้แตะทีละกล่อง
 // ════════════════════════════════════════════════════════════════════
 
-const visible = defineModel<boolean>('visible', { required: true })
-const props = defineProps<{ kind: 'feed' | 'collect'; stops: VoiceStop[]; double: boolean }>()
+const props = defineProps<{ stops: VoiceStop[]; double: boolean }>()
 const emit = defineEmits<{ setResult: [number[], EatResult]; finish: [] }>()
 
-const PREF_KEY = 'farmland.v2.voicePrefs'
+const visible = ref(false)
+const kind = ref<'feed' | 'collect'>('feed')
+
+// เปลี่ยนชื่อคีย์ = ทุกคนได้ค่าเริ่มต้นใหม่ (ค่าเก่า 1.0 / 5 วิ ที่บันทึกไว้ในเครื่องไม่ทับ)
+const PREF_KEY = 'farmland.v2.voicePrefs2'
+const DEFAULT_PREFS = { rate: 0.85, delay: 3 }
 function readPrefs(): { rate: number; delay: number } {
   try {
-    return { rate: 1, delay: 5, ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') }
+    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') }
   } catch {
-    return { rate: 1, delay: 5 }
+    return { ...DEFAULT_PREFS }
   }
 }
 const prefs = ref(readPrefs())
@@ -43,6 +52,10 @@ const showSettings = ref(false)
 const voice = ref<SpeechSynthesisVoice | null>(null)
 const voiceState = ref<'checking' | 'thai' | 'none' | 'unsupported'>('checking')
 const screenLocked = ref<boolean | null>(null)
+/** พูดเองตอนเปลี่ยนกล่องตามเวลาได้ไหม (ไม่ได้แตะ) — null = ยังไม่ได้ลอง · โชว์ในตั้งค่าไว้ถามผู้ใช้ตอนแก้บั๊ก */
+const autoSpeech = ref<'ok' | 'blocked' | null>(null)
+/** เครื่องไม่ยอมพูดเอง → หยุดเดินตามเวลา ให้แตะทีละกล่องแทน (ห้ามเดินต่อเงียบๆ) */
+const needTap = ref(false)
 let gen = 0
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -53,11 +66,9 @@ const sideLabel = (s: VoiceStop | null) => (props.double && s?.side ? (s.side ==
 function textFor(i: number): string {
   const s = props.stops[i]
   if (!s) return ''
-  const prev = props.stops[i - 1]
-  const side = props.double && s.side && s.side !== prev?.side ? `${sideLabel(s)}. ` : ''
-  if (props.kind === 'feed') return `${side}กล่อง ${speakCode(s.code)} ${s.foodSpeak}${s.note ? `. ${s.note}` : ''}`
+  if (kind.value === 'feed') return `กล่อง ${speakCode(s.code)} ${s.foodSpeak}${s.note ? `. ${s.note}` : ''}`
   const rec = s.result !== 'ATE' ? `. บันทึกไว้ว่า${resultOf(s.result).label}` : ''
-  return `${side}กล่อง ${speakCode(s.code)}${rec}`
+  return `กล่อง ${speakCode(s.code)}${rec}`
 }
 
 function clearTimer() {
@@ -65,12 +76,31 @@ function clearTimer() {
   timer = null
 }
 
-async function sayCurrent() {
+/**
+ * พูดกล่องปัจจุบัน — ⚠️ speak() ถูกเรียกแบบ sync ก่อน await แรก (ต้องอยู่ในจังหวะแตะ)
+ * @param auto true = มาจากตัวจับเวลา (ไม่ได้แตะ) → ใช้วัดว่าเครื่องยอมพูดเองไหม
+ */
+async function sayCurrent(auto = false) {
   const my = ++gen
   clearTimer()
-  await speak(textFor(idx.value), { rate: prefs.value.rate, voice: voice.value })
-  if (my !== gen || !playing.value || finished.value) return
-  if (prefs.value.delay > 0) timer = setTimeout(() => my === gen && next(), prefs.value.delay * 1000)
+  const r = await speak(textFor(idx.value), { rate: prefs.value.rate, voice: voice.value ?? currentThaiVoice() })
+  if (my !== gen) return
+  if (r === 'blocked') {
+    if (auto) autoSpeech.value = 'blocked'
+    needTap.value = true
+    return
+  }
+  if (r === 'done' && auto) autoSpeech.value = 'ok'
+  if (!playing.value || finished.value || needTap.value) return
+  if (prefs.value.delay > 0) timer = setTimeout(() => my === gen && autoNext(), prefs.value.delay * 1000)
+}
+
+/** ไปกล่องถัดไปตามเวลา (ไม่ได้แตะ) */
+function autoNext() {
+  if (finished.value) return
+  if (idx.value >= props.stops.length - 1) return finish()
+  idx.value++
+  if (playing.value) void sayCurrent(true)
 }
 
 function next() {
@@ -87,8 +117,10 @@ function prev() {
 function togglePlay() {
   if (finished.value) return restart()
   playing.value = !playing.value
-  if (playing.value) void sayCurrent()
-  else {
+  if (playing.value) {
+    needTap.value = false // กดเล่นต่อ = ลองให้เดินเองอีกรอบ (ไม่ได้ก็กลับมาบอกให้แตะ)
+    void sayCurrent()
+  } else {
     gen++
     clearTimer()
     stopSpeaking()
@@ -123,21 +155,34 @@ function jumpTo(i: number) {
   if (playing.value) void sayCurrent()
 }
 
-async function open() {
+/**
+ * เปิดโหมดเสียง — ⚠️ ต้องเรียกตรงๆ ในฟังก์ชันที่รับการแตะ (ก่อน await ใดๆ)
+ * พูดประโยคแรกทันทีในจังหวะแตะ แล้วค่อยเช็คเสียงไทย/ล็อกจอทีหลัง
+ */
+function start(k: 'feed' | 'collect') {
+  kind.value = k
   idx.value = 0
   finished.value = false
   showSettings.value = false
+  needTap.value = false
+  autoSpeech.value = null
+  voice.value = currentThaiVoice()
+  visible.value = true
   document.documentElement.style.overflow = 'hidden'
+  playing.value = true
+  void sayCurrent() // sync ถึง speechSynthesis.speak()
+  void keepScreenOn().then((ok) => (screenLocked.value = ok))
   if (!canSpeak()) voiceState.value = 'unsupported'
   else {
-    const list = await thaiVoices()
-    voice.value = list[0] ?? null
-    voiceState.value = list.length ? 'thai' : 'none'
+    voiceState.value = 'checking'
+    void thaiVoices().then((list) => {
+      voice.value = list[0] ?? null
+      voiceState.value = list.length ? 'thai' : 'none'
+    })
   }
-  screenLocked.value = await keepScreenOn()
-  playing.value = true
-  void sayCurrent()
 }
+defineExpose({ start })
+
 function close() {
   gen++
   clearTimer()
@@ -148,9 +193,6 @@ function close() {
   visible.value = false
 }
 
-watch(visible, (v) => {
-  if (v) void open()
-})
 onBeforeUnmount(() => {
   if (visible.value) close()
 })
@@ -182,8 +224,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 
       <div v-if="voiceState === 'none' || voiceState === 'unsupported'" class="fd-voice-warn">
         <i class="pi pi-volume-off" />
-        <span v-if="voiceState === 'unsupported'">เครื่อง/เบราว์เซอร์นี้พูดไม่ได้ — ดูตัวหนังสือบนจอแทน</span>
-        <span v-else>ไม่พบเสียงภาษาไทยในเครื่อง — Android: ตั้งค่า → ภาษา → เอาต์พุตการอ่านออกเสียง → ติดตั้งภาษาไทย · iPhone: การช่วยการเข้าถึง → เนื้อหาที่อ่านออกเสียง → เสียง → ไทย</span>
+        <span v-if="voiceState === 'unsupported'">เครื่อง/เบราว์เซอร์นี้พูดไม่ได้ ดูตัวหนังสือบนจอแทน</span>
+        <span v-else>ไม่พบเสียงภาษาไทยในเครื่อง · Android: ตั้งค่า → ภาษา → เอาต์พุตการอ่านออกเสียง → ติดตั้งภาษาไทย · iPhone: การช่วยการเข้าถึง → เนื้อหาที่อ่านออกเสียง → เสียง → ไทย</span>
+      </div>
+
+      <!-- เครื่องไม่ยอมพูดเองตอนเปลี่ยนกล่อง → หยุดรอแตะ -->
+      <div v-else-if="needTap && !finished" class="fd-voice-warn is-tap" role="status">
+        <i class="pi pi-hand-pointer" />
+        <span class="flex-1">เครื่องนี้ไม่ยอมให้พูดเองตอนเปลี่ยนกล่อง · แตะจอทีละกล่องแทน (แตะ = พูด + ไปกล่องถัดไป)</span>
+        <button type="button" class="fd-voice-replay" @click="sayCurrent()"><i class="pi pi-volume-up" /> ฟังกล่องนี้</button>
       </div>
 
       <!-- ตั้งค่า -->
@@ -203,6 +252,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           </select>
         </label>
         <div class="text-sm">จอไม่ดับ: {{ screenLocked === null ? '…' : screenLocked ? 'เปิดอยู่ ✓' : 'เครื่องนี้ไม่รองรับ' }}</div>
+        <div class="text-sm">เสียงที่ใช้: {{ voice ? `${voice.name} (${voice.lang})` : 'ค่าเริ่มต้นของเครื่อง' }}</div>
+        <div class="text-sm">
+          พูดเองตอนเปลี่ยนกล่อง:
+          {{ autoSpeech === 'ok' ? 'ได้ ✓' : autoSpeech === 'blocked' ? 'เครื่องไม่ยอม ต้องแตะทีละกล่อง' : prefs.delay ? 'ยังไม่ได้ลอง' : 'ปิดอยู่ (รอแตะจอ)' }}
+        </div>
       </div>
 
       <!-- ตัวใหญ่: แตะตรงไหนก็ได้ = ถัดไป -->
@@ -331,6 +385,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   background: rgba(251, 191, 36, 0.15);
   color: #fcd34d;
   font-size: 0.9rem;
+
+  &.is-tap {
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 1rem;
+  }
+}
+.fd-voice-replay {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid #fcd34d;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
 }
 .fd-voice-settings {
   display: flex;

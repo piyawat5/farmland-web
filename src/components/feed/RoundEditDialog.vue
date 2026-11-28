@@ -102,7 +102,7 @@ const food = (id: number | null) => {
       <ul class="fd-rows">
         <li v-for="e in round.entries" :key="e.crabId">
           <div class="min-w-0 flex-1">
-            <div class="font-semibold">{{ e.boxCode ? `${e.side === 'BACK' ? 'หลัง ' : ''}${e.boxCode}` : e.crabName }}</div>
+            <div class="font-semibold">{{ e.boxCode ?? e.crabName }}</div>
             <div class="text-sm text-muted-color truncate">{{ food(e.itemId) }} {{ e.pieces }} ชิ้น</div>
           </div>
           <div class="fd-results" role="radiogroup" :aria-label="`ผลการกินกล่อง ${e.boxCode ?? e.crabName}`">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAttentionStore } from '@/stores/attention'
+import { useFarmStore } from '@/stores/farm'
 
 // ════════════════════════════════════════════════════════════════════
 //  ครอบปุ่มที่อยากให้ผู้ใช้กด → ถ้ามีเรื่องค้าง (จาก /api/attention ที่ target ตรงกัน)
@@ -9,11 +10,23 @@ import { useAttentionStore } from '@/stores/attention'
 //  ใช้: <AttentionMark k="profile-notify-email" bubble><Button .../></AttentionMark>
 // ════════════════════════════════════════════════════════════════════
 
-/** align: ปุ่มแคบ (เช่น 3 ปุ่มเรียงกันบนมือถือ) → กล่องข้อความกว้างเกินปุ่มได้ ชิดซ้าย (start) / ชิดขวา (end) ไม่ล้นจอ */
-const props = defineProps<{ k: string; bubble?: boolean; block?: boolean; align?: 'start' | 'end' }>()
+/**
+ * align: ปุ่มแคบ (เช่น 3 ปุ่มเรียงกันบนมือถือ) → กล่องข้อความกว้างเกินปุ่มได้ ชิดซ้าย (start) / ชิดขวา (end) ไม่ล้นจอ
+ * item: ปุ่มของอาหารชิ้นไหน (⚠ ขึ้นเฉพาะอาหารที่อยู่ใน itemIds)
+ * anySystem: ไม่กรองตามระบบที่เลือก (หน้าแรก) — ปกติเรื่องที่มี systemIds ขึ้น ⚠ เฉพาะตอนเลือกระบบนั้นอยู่
+ *   (เจอจริง: ระบบที่ 2 ยังไม่ตั้งแผน แต่ ⚠ ไปค้างที่ปุ่ม "แก้แผน" ของระบบที่ตั้งแล้ว)
+ */
+const props = defineProps<{ k: string; bubble?: boolean; block?: boolean; align?: 'start' | 'end'; item?: number; anySystem?: boolean }>()
 const attention = useAttentionStore()
+const farm = useFarmStore()
 
-const item = computed(() => attention.byTarget.get(props.k))
+const item = computed(() => {
+  const it = attention.byTarget.get(props.k)
+  if (!it) return undefined
+  if (props.item != null && it.itemIds && !it.itemIds.includes(props.item)) return undefined
+  if (!props.anySystem && it.systemIds && farm.current && !it.systemIds.includes(farm.current.id)) return undefined
+  return it
+})
 const showBubble = computed(() => !!item.value && props.bubble && attention.bubbleVisible(item.value.key))
 </script>
 

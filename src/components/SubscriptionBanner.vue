@@ -10,7 +10,7 @@ const banner = computed(() => {
   const a = auth.access
   if (!a || a.reason === 'ADMIN' || a.lifetime) return null
   if (a.reason === 'GRACE') {
-    return { tone: 'danger', text: `แพ็กเกจหมดอายุแล้ว — ต่ออายุก่อน${fmtDayLong(a.graceUntil)} ไม่งั้นจะเข้าใช้งานไม่ได้` }
+    return { tone: 'danger', text: `แพ็กเกจหมดอายุแล้ว ต่ออายุก่อน${fmtDayLong(a.graceUntil)} ไม่งั้นจะเข้าใช้งานไม่ได้` }
   }
   if (a.daysLeft != null && a.daysLeft <= 7) {
     return { tone: 'warn', text: `แพ็กเกจเหลืออีก ${a.daysLeft} วัน (หมด${fmtDayLong(a.expiresAt)})` }

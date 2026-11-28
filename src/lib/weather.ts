@@ -89,7 +89,7 @@ export function currentPosition(): Promise<{ lat: number; lng: number }> {
 export function weatherHint(w: Weather): string | null {
   const today = w.days[0]
   if (!today) return null
-  if (today.tmax >= 35) return `🌡️ ร้อนจัด ${today.tmax}° — ดูอุณหภูมิน้ำด้วย`
-  if ((today.rain ?? 0) >= 80) return '🌧️ ฝนน่าจะตกหนัก — ระบบที่อยู่กลางแจ้ง ระวังน้ำฝนลง (ความเค็มลด)'
+  if (today.tmax >= 35) return `🌡️ ร้อนจัด ${today.tmax}° ดูอุณหภูมิน้ำด้วย`
+  if ((today.rain ?? 0) >= 80) return '🌧️ ฝนน่าจะตกหนัก ระบบที่อยู่กลางแจ้ง ระวังน้ำฝนลง (ความเค็มลด)'
   return null
 }

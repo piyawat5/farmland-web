@@ -31,7 +31,7 @@ watch(open, async (v) => {
 const params = computed(() => book.value?.params ?? [])
 const fmt = (n: number) => n.toLocaleString('th-TH', { maximumFractionDigits: 2 })
 const range = (p: FarmLogbook['params'][number]) =>
-  p.min == null && p.max == null ? 'ยังไม่ตั้งเกณฑ์' : p.min != null && p.max != null ? `${fmt(p.min)}–${fmt(p.max)}` : p.min != null ? `≥ ${fmt(p.min)}` : `≤ ${fmt(p.max!)}`
+  p.min == null && p.max == null ? 'ยังไม่ตั้งเกณฑ์' : p.min != null && p.max != null ? `${fmt(p.min)}-${fmt(p.max)}` : p.min != null ? `≥ ${fmt(p.min)}` : `≤ ${fmt(p.max!)}`
 const valueOf = (t: FarmLogbook['tests'][number], id: number) => t.values.find((v) => v.paramId === id)
 </script>
 

@@ -22,7 +22,8 @@ const view = computed(() => waterView(sum.value))
 
 <template>
   <RouterLink v-if="view" :to="view.to" class="fd-water" :class="`is-${view.tone}`" aria-label="สถานะน้ำ">
-    <span class="fd-water-icon" aria-hidden="true">{{ view.icon }}</span>
+    <i v-if="view.icon === '⚠'" class="pi pi-exclamation-triangle fd-water-icon" aria-hidden="true" />
+    <span v-else class="fd-water-icon" aria-hidden="true">{{ view.icon }}</span>
     <span class="fd-water-text">{{ view.text }}</span>
     <span v-if="view.sub" class="fd-water-sub">{{ view.sub }}</span>
     <i class="pi pi-angle-right" />
@@ -49,6 +50,17 @@ const view = computed(() => waterView(sum.value))
   &.is-muted {
     background: color-mix(in srgb, #0ea5e9 10%, var(--surface-card));
     font-weight: 500;
+  }
+  // ยังตั้งค่าไม่ครบ: ⚠ เหลืองเหมือนป้ายนำทางทั้งแอป
+  &.is-setup {
+    background: color-mix(in srgb, #f59e0b 14%, var(--surface-card));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, #f59e0b 45%, transparent);
+    .fd-water-icon {
+      color: #f59e0b;
+    }
+  }
+  &.is-warn .pi {
+    color: #f59e0b;
   }
   &.is-ok .fd-water-icon {
     color: #16a34a;

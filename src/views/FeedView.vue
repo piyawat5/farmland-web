@@ -9,7 +9,7 @@ import PlanDialog from '@/components/feed/PlanDialog.vue'
 import RoundEditDialog from '@/components/feed/RoundEditDialog.vue'
 import StockDialog, { type StockAction } from '@/components/feed/StockDialog.vue'
 import { fmtDayLong, fmtDayShort, fmtTime, relDay } from '@/lib/date'
-import { cycleLabel, fmtPieces, itemName, planFoodLabel } from '@/lib/feed'
+import { approxKg, cycleLabel, fmtPieces, itemName, planFoodLabel } from '@/lib/feed'
 import { useAttentionStore } from '@/stores/attention'
 import { useFarmStore } from '@/stores/farm'
 import { useFeedingStore } from '@/stores/feeding'
@@ -111,6 +111,16 @@ const statusTag = (r: FeedRoundRow) =>
           : null
 const canEdit = (r: FeedRoundRow) => r.status === 'DONE' && !!r.closedAt && Date.now() - +new Date(r.closedAt) < 30 * 86_400_000
 const activeItems = computed(() => items.value.filter((i) => i.active))
+
+// ⚠ สต็อก: ไปอยู่ที่ปุ่ม "ซื้อ" ของอาหารที่ต้องใส่จำนวน (อยู่ในแผน) / ใกล้หมด · ไม่ใช่ปุ่มเพิ่มอาหาร (ปลา/หอยมีให้แล้ว)
+// กล่องข้อความชี้แค่การ์ดแรก (ไม่ให้ขึ้นหลายกล่อง) · ยังไม่มีแผน = ชี้ปุ่มตั้งแผนก่อน
+const stockMarkFor = (it: FeedItem) => (it.stockSet ? 'feed-low' : 'feed-stock-set')
+const firstMarked = computed(() => {
+  const ids = (k: string) => attention.byTarget.get(k)?.itemIds ?? []
+  const low = ids('feed-low')
+  const unset = plan.value?.plan ? ids('feed-stock-set') : []
+  return activeItems.value.find((i) => (i.stockSet ? low : unset).includes(i.id))?.id ?? null
+})
 </script>
 
 <template>
@@ -118,6 +128,16 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
     <div class="card fd-section">
       <h1 class="page-title">อาหารปู</h1>
       <p class="page-sub">แผนให้อาหาร + สต็อก · ปิดรอบให้อาหารแล้วระบบตัดสต็อกให้เอง</p>
+    </div>
+
+    <!-- ถึงเวลาให้อาหาร → การให้อาหารทำที่หน้ากล่องปู (คนที่ไม่เคยใช้เข้าเมนูนี้มาหาปุ่มให้อาหาร แล้วไม่เจอ) -->
+    <div v-if="farm.current && feeding.phase !== 'idle'" class="fd-goto">
+      <span class="text-2xl" aria-hidden="true">{{ feeding.phase === 'feed' ? '🍤' : '📝' }}</span>
+      <div class="flex-1 min-w-0">
+        <div class="font-semibold">{{ feeding.phase === 'feed' ? 'ถึงเวลาให้อาหารแล้ว' : 'ให้อาหารแล้ว รอบันทึกการกิน' }}</div>
+        <div class="text-sm">ให้อาหารที่หน้ากล่องปู มีโหมดเสียงบอกทีละกล่อง</div>
+      </div>
+      <Button label="ไปให้อาหาร" icon="pi pi-arrow-right" icon-pos="right" @click="router.push('/crabs?action=feed')" />
     </div>
 
     <!-- ยังไม่มีระบบ -->
@@ -164,7 +184,7 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
             @click="day = d"
           >
             <span class="fd-day-name">{{ relDay(d.date) === 'วันนี้' ? 'วันนี้' : fmtDayShort(d.date).split(' ').slice(0, 2).join(' ') }}</span>
-            <span class="fd-day-food">{{ !d.feed ? '–' : d.skip ? '🚫' : (name(d.itemId)?.emoji ?? '🍤') }}</span>
+            <span class="fd-day-food">{{ !d.feed ? '-' : d.skip ? '🚫' : (name(d.itemId)?.emoji ?? '🍤') }}</span>
             <span class="fd-day-sub">{{ !d.feed ? 'เว้น' : d.skip ? 'ไม่ให้' : name(d.itemId)?.name }}</span>
           </button>
         </div>
@@ -175,9 +195,7 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
     <div class="card fd-section" data-tour="feed-stock">
       <div class="fd-sec-head">
         <h2 class="fd-h"><span aria-hidden="true">📦</span> สต็อกอาหาร</h2>
-        <AttentionMark k="feed-stock">
-          <Button label="เพิ่มอาหาร" icon="pi pi-plus" severity="secondary" text @click="stock = { item: null, action: 'new' }" />
-        </AttentionMark>
+        <Button label="เพิ่มอาหาร" icon="pi pi-plus" severity="secondary" text @click="stock = { item: null, action: 'new' }" />
       </div>
       <p class="m-0 text-muted-color text-sm">ใช้ร่วมทุกระบบ · ไม่ใส่จำนวนก็ได้ แต่ใส่แล้วระบบเตือนก่อนหมด</p>
       <div class="fd-stock">
@@ -187,17 +205,20 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
             <div class="min-w-0 flex-1">
               <div class="fd-item-name">{{ it.name }}</div>
               <div class="fd-item-qty">
-                <template v-if="it.stockSet"><b>{{ it.qty }}</b> {{ it.unit }}</template>
-                <template v-else>–</template>
+                <template v-if="it.stockSet"><b>{{ it.qty }}</b> {{ it.unit }} <span v-if="approxKg(it)" class="text-muted-color">{{ approxKg(it) }}</span></template>
+                <template v-else>-</template>
               </div>
             </div>
+            <Button icon="pi pi-pencil" size="small" severity="secondary" text rounded :aria-label="`แก้หรือลบ${it.name}`" v-tooltip.top="'แก้ / ลบ'" @click="stock = { item: it, action: 'edit' }" />
           </div>
           <div class="fd-item-fc">
             <i v-if="forecastText(it).tone === 'low'" class="pi pi-exclamation-triangle" />
             {{ forecastText(it).text }}
           </div>
           <div class="fd-item-actions">
-            <Button label="ซื้อ" icon="pi pi-plus" size="small" @click="stock = { item: it, action: 'buy' }" />
+            <AttentionMark :k="!it.stockSet && !plan?.plan ? '-' : stockMarkFor(it)" :item="it.id" :bubble="firstMarked === it.id" align="start">
+              <Button label="ซื้อ" icon="pi pi-plus" size="small" @click="stock = { item: it, action: 'buy' }" />
+            </AttentionMark>
             <Button label="นับใหม่" size="small" severity="secondary" outlined @click="stock = { item: it, action: 'count' }" />
             <Button icon="pi pi-history" size="small" severity="secondary" text aria-label="ประวัติ" @click="stock = { item: it, action: 'history' }" />
           </div>
@@ -256,6 +277,20 @@ const activeItems = computed(() => items.value.filter((i) => i.active))
 </template>
 
 <style scoped lang="scss">
+.fd-goto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 2px solid var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-500) 12%, var(--surface-card));
+
+  > .flex-1 {
+    flex: 1 1 12rem;
+  }
+}
 .fd-section {
   margin-bottom: 0;
   display: flex;

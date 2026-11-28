@@ -79,7 +79,7 @@ function assertItems(systemId: number, items: SaleItemInput[]) {
   if (items.some((i) => i.price < 0)) throw new ApiError('ราคาต้องไม่ติดลบ', 400)
   for (const i of items) {
     const c = crabOf(i.crabId)
-    if (!c) throw new ApiError('ไม่พบปูบางตัว — โหลดหน้าใหม่แล้วเลือกใหม่', 400)
+    if (!c) throw new ApiError('ไม่พบปูบางตัว โหลดหน้าใหม่แล้วเลือกใหม่', 400)
     if (c.systemId !== systemId) throw new ApiError('ปูในใบเดียวกันต้องอยู่ระบบเดียวกัน', 400)
   }
 }
@@ -87,7 +87,7 @@ function assertItems(systemId: number, items: SaleItemInput[]) {
 function lockCrabs(saleId: number, ids: number[]) {
   const crabs = ids.map((id) => crabOf(id))
   if (crabs.some((c) => !c || c.status !== 'ALIVE' || c.saleId != null)) {
-    throw new ApiError('ปูบางตัวถูกจอง/ขายไปแล้ว หรือไม่อยู่ในฟาร์มแล้ว — โหลดหน้าใหม่แล้วเลือกใหม่', 400)
+    throw new ApiError('ปูบางตัวถูกจอง/ขายไปแล้ว หรือไม่อยู่ในฟาร์มแล้ว โหลดหน้าใหม่แล้วเลือกใหม่', 400)
   }
   crabs.forEach((c) => (c!.saleId = saleId))
 }
@@ -101,7 +101,7 @@ function releaseCrabs(saleId: number, ids?: number[]) {
 }
 function markSold(saleId: number, ids: number[], at: string) {
   const crabs = ids.map((id) => farmDb.crabs.find((c) => c.id === id && c.saleId === saleId && c.status === 'ALIVE' && !c.deleted))
-  if (crabs.some((c) => !c)) throw new ApiError('ปูบางตัวในใบนี้ตายหรือถูกลบไปแล้ว — เอาออกจากใบก่อน', 400)
+  if (crabs.some((c) => !c)) throw new ApiError('ปูบางตัวในใบนี้ตายหรือถูกลบไปแล้ว เอาออกจากใบก่อน', 400)
   crabs.forEach((c) => {
     c!.status = 'SOLD'
     c!.soldAt = at
@@ -234,7 +234,7 @@ function ledgerRows(from: Date, to: Date): LedgerRow[] {
         group: 'DIRECT',
         amount: b.priceTHB,
         at: b.at.toISOString(),
-        title: `ซื้อ${b.itemName} ${fmtQty(b.qty)} ${b.unit}`,
+        title: b.kg != null ? `ซื้อ${b.itemName} ${fmtQty(b.kg)} กก.` : `ซื้อ${b.itemName} ${fmtQty(b.qty)} ${b.unit}`,
         detail: b.note,
         refId: b.id,
         systemName: null,
@@ -416,7 +416,7 @@ export const mockSales: Pick<ApiClient, 'sales' | 'ledger'> = {
         const removed = oldIds.filter((c) => !newIds.includes(c))
         // เช็คตัวที่เพิ่มก่อนแตะอะไร (เหมือน transaction)
         if (added.some((cid) => { const c = crabOf(cid); return !c || c.status !== 'ALIVE' || c.saleId != null })) {
-          throw new ApiError('ปูบางตัวถูกจอง/ขายไปแล้ว หรือไม่อยู่ในฟาร์มแล้ว — โหลดหน้าใหม่แล้วเลือกใหม่', 400)
+          throw new ApiError('ปูบางตัวถูกจอง/ขายไปแล้ว หรือไม่อยู่ในฟาร์มแล้ว โหลดหน้าใหม่แล้วเลือกใหม่', 400)
         }
         releaseCrabs(id, removed)
         lockCrabs(id, added)

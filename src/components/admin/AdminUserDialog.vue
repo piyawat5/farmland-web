@@ -94,7 +94,7 @@ async function grant() {
 function revoke(s: Subscription) {
   confirm.require({
     header: 'ยกเลิกสิทธิ์นี้?',
-    message: `${s.plan?.name ?? 'สิทธิ์จากแอดมิน'} — มีผลทันที ลูกค้าจะใช้งานไม่ได้ถ้าไม่มีสิทธิ์อื่นเหลือ`,
+    message: `${s.plan?.name ?? 'สิทธิ์จากแอดมิน'} มีผลทันที ลูกค้าจะใช้งานไม่ได้ถ้าไม่มีสิทธิ์อื่นเหลือ`,
     acceptLabel: 'ยกเลิกสิทธิ์',
     rejectLabel: 'ไม่',
     acceptProps: { severity: 'danger' },

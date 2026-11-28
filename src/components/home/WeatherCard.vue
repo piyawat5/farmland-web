@@ -60,7 +60,7 @@ async function search() {
   err.value = null
   try {
     results.value = await searchPlace(q.value.trim())
-    if (!results.value.length) err.value = 'ไม่เจอชื่อนี้ — ลองพิมพ์ชื่ออำเภอหรือจังหวัด'
+    if (!results.value.length) err.value = 'ไม่เจอชื่อนี้ ลองพิมพ์ชื่ออำเภอหรือจังหวัด'
   } catch {
     err.value = 'ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง'
   } finally {
@@ -83,7 +83,7 @@ async function search() {
           <b>{{ now.text }}</b>
           <span class="block text-muted-color">ความชื้น {{ w.humidity }}% · รู้สึก {{ w.feels }}°</span>
           <span v-if="today" class="block text-muted-color">
-            วันนี้ {{ today.tmin }}°–{{ today.tmax }}°<template v-if="today.rain != null"> · ฝน {{ today.rain }}%</template>
+            วันนี้ {{ today.tmin }}°-{{ today.tmax }}°<template v-if="today.rain != null"> · ฝน {{ today.rain }}%</template>
           </span>
         </span>
       </div>

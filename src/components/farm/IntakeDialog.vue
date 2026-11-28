@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { BoxSide, CrabBox } from '@/api/types'
+import ScrollHint from '@/components/ScrollHint.vue'
 import SelectOrCreate from '@/components/SelectOrCreate.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import { checkProblem, draftToInput, emptyDraft, type CheckDraft } from '@/lib/checkDraft'
-import { SIDE_OPTIONS, boxLabel } from '@/lib/farm'
+import { boxLabel, rowRange } from '@/lib/farm'
 import { dayOffset, fmtDayLong } from '@/lib/date'
 import { fmtBaht, fmtWeight } from '@/lib/format'
 import CrabGrid from './CrabGrid.vue'
@@ -44,6 +45,9 @@ const busy = ref(false)
 const saving = ref(false)
 const added = ref<{ crabId: number; boxId: number; weightG: number | null }[]>([])
 const formKey = ref(0)
+/** บอกชัดๆ ว่าบันทึกแล้ว + ต่อไปกล่องไหน (เดิมกดบันทึกแล้วจอค้างอยู่ล่างสุด เหมือนไม่มีอะไรเกิดขึ้น) */
+const lastSaved = ref<string | null>(null)
+const topEl = ref<HTMLElement | null>(null)
 
 watch(visible, (open) => {
   if (!open) {
@@ -63,11 +67,18 @@ watch(visible, (open) => {
   tie.value = null
   draft.value = emptyDraft()
   added.value = []
+  lastSaved.value = null
 })
 
 const system = computed(() => farm.grid?.system ?? null)
 const isDouble = computed(() => system.value?.layout === 'CONDO_DOUBLE')
 const sideBoxes = computed(() => (farm.grid?.boxes ?? []).filter((b) => b.side === side.value))
+const sideOptions = computed(() =>
+  (['FRONT', 'BACK'] as const).map((v) => {
+    const range = rowRange((farm.grid?.boxes ?? []).filter((b) => b.side === v))
+    return { value: v, label: `${v === 'FRONT' ? 'ด้านหน้า' : 'ด้านหลัง'}${range ? ` ${range}` : ''}` }
+  }),
+)
 const marked = computed(() => new Set(added.value.map((a) => a.boxId)))
 const occupiedCount = (boxId: number) => (farm.grid?.crabs ?? []).filter((c) => c.boxId === boxId).length
 const boxTitle = computed(() => (selected.value && system.value ? `กล่อง ${boxLabel(system.value.layout, selected.value.side, selected.value.code)}` : ''))
@@ -102,7 +113,7 @@ const problem = computed(() => checkProblem(draft.value, pick.value.type, { requ
 
 async function saveCrab() {
   const box = selected.value
-  if (!box || problem.value || busy.value) return
+  if (!box || problem.value || busy.value || saving.value) return
   saving.value = true
   try {
     const check = draftToInput(draft.value, pick.value.type)
@@ -134,12 +145,23 @@ async function saveCrab() {
     farm.rememberPick(pick.value)
     toast.add({ severity: 'success', summary: `บันทึก ${crab.name} แล้ว`, life: 1500 })
     await farm.loadGrid()
-    const nxt = nextEmpty(box)
-    if (nxt) pickBox(nxt)
-    else {
-      selected.value = null
-      toast.add({ severity: 'info', summary: `ด้านนี้ไม่มีกล่องว่างแล้ว`, life: 3000 })
+    let nxt = nextEmpty(box)
+    // ด้านหน้าเต็มแล้ว → ไปด้านหลังให้เอง
+    if (!nxt && isDouble.value && side.value === 'FRONT') {
+      side.value = 'BACK'
+      nxt = nextEmpty(null)
     }
+    if (nxt) {
+      pickBox(nxt)
+      lastSaved.value = `บันทึก ${crab.name} แล้ว · ต่อไปกล่อง ${nxt.code}`
+    } else {
+      selected.value = null
+      lastSaved.value = `บันทึก ${crab.name} แล้ว · ไม่มีกล่องว่างแล้ว กด "เสร็จแล้ว" ได้เลย`
+    }
+    // เลื่อนกลับขึ้นบนสุดของหน้าต่าง ให้เห็นผังกับกล่องถัดไป
+    await nextTick()
+    document.querySelector('.fd-mini-grid .is-selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    topEl.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 5000 })
   } finally {
@@ -181,10 +203,12 @@ async function saveCost() {
     <div v-if="step === 'lot'" class="flex flex-col gap-4">
       <p class="m-0 text-muted-color">ปูที่ซื้อเข้ามาพร้อมกัน = 1 ล็อต · ระบบจะแบ่งราคาให้แต่ละตัวตามน้ำหนักเอง</p>
 
-      <label class="flex flex-col gap-1">
+      <!-- ⚠️ ห้ามครอบด้วย <label>: แตะช่องเลือกแล้วเบราว์เซอร์ส่งคลิกต่อให้ปุ่มแรกใน label (ปุ่ม + เพิ่มคนขาย)
+           เจอจริง: แตะหาคนขายเดิม แต่หน้าต่าง "เพิ่มคนขายใหม่" เด้งทับ ผู้ใช้เลยเพิ่มคนเดิมซ้ำ -->
+      <div class="flex flex-col gap-1">
         <span class="font-medium">ซื้อจากใคร <span class="text-sm text-muted-color">(ไม่ใส่ก็ได้)</span></span>
         <SelectOrCreate v-model="sellerId" type="SELLER" />
-      </label>
+      </div>
 
       <div class="flex flex-col gap-1">
         <span class="font-medium">วันที่รับปู</span>
@@ -203,24 +227,26 @@ async function saveCost() {
           <Checkbox v-model="costLater" binary />
           <span>ยังไม่รู้ราคา ใส่ทีหลัง</span>
         </label>
-        <Message v-if="costLater" severity="warn" size="small">ระบบจะขึ้น ⚠ เตือนทุกวันจนกว่าจะใส่ราคา — ไม่งั้นตอนขายจะไม่รู้ว่ากำไรเท่าไร</Message>
+        <Message v-if="costLater" severity="warn" size="small">ระบบจะขึ้น ⚠ เตือนทุกวันจนกว่าจะใส่ราคา ไม่งั้นตอนขายจะไม่รู้ว่ากำไรเท่าไร</Message>
       </div>
 
       <Button label="ถัดไป: เลือกกล่อง" icon="pi pi-arrow-right" icon-pos="right" size="large" :disabled="!canNext" @click="startBoxes" />
     </div>
 
     <!-- 2) ใส่ปูทีละกล่อง -->
-    <div v-else-if="step === 'boxes'" class="flex flex-col gap-4">
+    <div v-else-if="step === 'boxes'" ref="topEl" class="flex flex-col gap-4">
       <div class="fd-lotbar">
         <span>ล็อต {{ fmtDayLong(receivedAt) }}</span>
         <span>· {{ costLater ? 'ยังไม่ใส่ราคา' : fmtBaht(cost) }}</span>
         <span class="ml-auto font-semibold">รับแล้ว {{ added.length }} ตัว<template v-if="totalWeight"> · {{ fmtWeight(totalWeight, auth.weightUnit) }}</template></span>
       </div>
 
+      <Message v-if="lastSaved" severity="success" size="small" icon="pi pi-check-circle">{{ lastSaved }}</Message>
+
       <SelectButton
         v-if="isDouble"
         v-model="side"
-        :options="SIDE_OPTIONS"
+        :options="sideOptions"
         option-label="label"
         option-value="value"
         :allow-empty="false"
@@ -239,7 +265,7 @@ async function saveCost() {
         />
       </div>
 
-      <div v-if="selected" class="fd-card">
+      <div v-if="selected" class="fd-card fd-intake-form">
         <CrabQuickForm
           :key="formKey"
           v-model:pick="pick"
@@ -274,7 +300,7 @@ async function saveCost() {
         </div>
       </div>
       <template v-if="costLater">
-        <Message severity="warn">ล็อตนี้ยังไม่ใส่ราคา — ระบบจะเตือนทุกวันจนกว่าจะใส่</Message>
+        <Message severity="warn">ล็อตนี้ยังไม่ใส่ราคา ระบบจะเตือนทุกวันจนกว่าจะใส่</Message>
         <div class="flex gap-2">
           <InputNumber v-model="finalCost" :min="0" placeholder="ราคาทั้งล็อต (บาท)" class="flex-1" input-class="w-full fd-big" />
           <Button label="ใส่ราคาเลย" icon="pi pi-save" :loading="savingCost" :disabled="finalCost == null" @click="saveCost" />
@@ -282,6 +308,12 @@ async function saveCost() {
       </template>
       <Message v-else severity="success">ต้นทุน {{ fmtBaht(cost) }} แบ่งให้ปูแต่ละตัวตามน้ำหนักแล้ว</Message>
     </div>
+
+    <!-- ลูกศรเลื่อนลง (ผู้ใช้ใหม่ไม่รู้ว่าช่องกรอกปู + ปุ่มบันทึกอยู่ข้างล่างผัง) -->
+    <ScrollHint
+      :label="step === 'boxes' && selected ? 'เลื่อนลงใส่ข้อมูลปู' : 'เลื่อนลงดูต่อ'"
+      :to="step === 'boxes' && selected ? '.fd-intake-form' : undefined"
+    />
 
     <template #footer>
       <template v-if="step === 'boxes'">

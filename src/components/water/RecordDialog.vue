@@ -142,7 +142,7 @@ const header = computed(() => (result.value ? 'ผลวัดค่าน้ำ
         </template>
         <DatePicker v-else v-model="at" :max-date="now()" show-time hour-format="24" date-format="d/m/yy" show-icon class="flex-1" placeholder="วันเวลาที่วัด" />
       </div>
-      <p v-if="!editing" class="m-0 text-sm text-muted-color">ค่าไหนไม่ได้วัด เว้นว่างไว้ได้ — ระบบใช้ค่าเดิม</p>
+      <p v-if="!editing" class="m-0 text-sm text-muted-color">ค่าไหนไม่ได้วัด เว้นว่างไว้ได้ ระบบใช้ค่าเดิม</p>
 
       <div class="fd-rows">
         <label v-for="p in rows" :key="p.id" class="fd-row" :class="{ 'is-filled': values[p.id] != null }">
@@ -162,7 +162,7 @@ const header = computed(() => (result.value ? 'ผลวัดค่าน้ำ
               :use-grouping="false"
               locale="en-US"
               inputmode="decimal"
-              :placeholder="latestOf(p.id) && !editing ? fmtNum(latestOf(p.id)!.value) : '–'"
+              :placeholder="latestOf(p.id) && !editing ? fmtNum(latestOf(p.id)!.value) : '-'"
               input-class="fd-row-num"
               :aria-label="p.name"
             />

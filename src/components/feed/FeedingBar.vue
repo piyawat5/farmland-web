@@ -58,7 +58,7 @@ async function run(key: string, fn: () => Promise<unknown>, ok?: string) {
 }
 
 async function onFed() {
-  await run('fed', () => feeding.fed(), 'บันทึกว่าให้อาหารแล้ว — ต่อไปแตะกล่องที่ไม่กิน/กินน้อย')
+  await run('fed', () => feeding.fed(), 'บันทึกว่าให้อาหารแล้ว ต่อไปแตะกล่องที่ไม่กิน/กินน้อย')
   mode.value = 'record'
 }
 async function onClose() {
@@ -76,11 +76,17 @@ async function onSwap(fromItemId: number, toItemId: number) {
 /** วันนี้ยังไม่มีรอบ (ไม่ได้ปิดรอบวันนี้ไปแล้ว) → ให้กด "เริ่มให้อาหารวันนี้" ได้เสมอ */
 const canStartToday = computed(() => !feeding.round && data.value?.last?.feedDate !== ymd(new Date()))
 
-const modeOptions = computed(() => [
+/** ขั้นบันทึกการกิน: แตะกล่องแล้วได้อะไร (แบ่งอาหารแยกไปอยู่หลังลิงก์ — 3 ตัวเลือกเดิมงง) */
+const modeOptions = [
   { label: 'บันทึกการกิน', value: 'record' },
-  { label: 'แบ่งอาหาร', value: 'food' },
-  { label: 'ดูปู', value: 'crab' },
-])
+  { label: 'เปิดดูปู', value: 'crab' },
+]
+function toggleSplit() {
+  if (mode.value === 'food') {
+    mode.value = feeding.phase === 'record' ? 'record' : 'crab'
+    emit('clearPicked')
+  } else mode.value = 'food'
+}
 </script>
 
 <template>
@@ -93,7 +99,7 @@ const modeOptions = computed(() => [
           <div class="min-w-0">
             <div class="fd-feed-title">รอบ{{ fmtDayLong(r.feedDate) }} ระบบปิดให้แล้ว</div>
             <div class="fd-feed-sub">
-              ลืมกด "เสร็จแล้ว" — ระบบนับว่า<template v-if="r.none || r.little">กินหมด ยกเว้นที่แตะไว้ (ไม่กิน {{ r.none }} · กินน้อย {{ r.little }})</template><template v-else>กินหมดทุกตัว</template>
+              ลืมกด "เสร็จแล้ว" ระบบนับว่า<template v-if="r.none || r.little">กินหมด ยกเว้นที่แตะไว้ (ไม่กิน {{ r.none }} · กินน้อย {{ r.little }})</template><template v-else>กินหมดทุกตัว</template>
             </div>
           </div>
         </div>
@@ -126,18 +132,27 @@ const modeOptions = computed(() => [
       </div>
     </div>
 
-    <!-- รอบที่เปิดอยู่ -->
+    <!-- รอบที่เปิดอยู่: 2 ขั้น ① ให้อาหาร → ② บันทึกการกิน
+         (ผู้ใช้ 2026-11-22: คนที่ไม่เคยใช้ลองแล้วงง + มองไม่เห็นปุ่มเสียง → บอกขั้นชัดๆ · ขั้นให้อาหารมี 2 ทางเลือกใหญ่ เสียงขึ้นก่อน) -->
     <div v-else-if="feeding.round" class="fd-feed" :class="feeding.phase === 'feed' ? 'is-feed' : 'is-record'">
+      <ol class="fd-steps" aria-label="ขั้นตอนให้อาหาร">
+        <li :class="feeding.phase === 'feed' ? 'is-now' : 'is-done'" :aria-current="feeding.phase === 'feed' ? 'step' : undefined">
+          <b>{{ feeding.phase === 'feed' ? '1' : '✓' }}</b>ให้อาหาร
+        </li>
+        <li class="fd-steps-sep" aria-hidden="true"><i class="pi pi-angle-right" /></li>
+        <li :class="{ 'is-now': feeding.phase === 'record' }" :aria-current="feeding.phase === 'record' ? 'step' : undefined"><b>2</b>บันทึกการกิน</li>
+      </ol>
+
       <div class="fd-feed-head">
         <span class="fd-feed-icon" aria-hidden="true">{{ feeding.phase === 'feed' ? '🍤' : '📝' }}</span>
         <div class="min-w-0 flex-1">
           <template v-if="feeding.phase === 'feed'">
             <div class="fd-feed-title">ถึงเวลาให้อาหาร<span v-if="relDay(feeding.round.feedDate) !== 'วันนี้'"> ({{ fmtDayLong(feeding.round.feedDate) }})</span></div>
-            <div class="fd-feed-sub">{{ perCrab }}/ตัว · ใช้ {{ foodLine }}</div>
+            <div class="fd-feed-sub">ให้ตัวละ {{ perCrab }} · ปู {{ feeding.counts.total }} ตัว · ใช้ {{ foodLine }}</div>
           </template>
           <template v-else>
-            <div class="fd-feed-title">บันทึกการกิน</div>
-            <div class="fd-feed-sub">แตะกล่องที่ไม่กิน/กินน้อย (แตะซ้ำ = เปลี่ยน) · ตัวอื่นนับว่ากินหมด</div>
+            <div class="fd-feed-title">ดูว่ากล่องไหนกินไม่หมด</div>
+            <div class="fd-feed-sub">แตะกล่องบนผังที่ยังมีเศษเหลือ · กล่องที่ไม่แตะ = กินหมด</div>
           </template>
         </div>
       </div>
@@ -156,18 +171,63 @@ const modeOptions = computed(() => [
         />
       </div>
 
-      <div class="fd-counts" aria-live="polite">
-        <span class="fd-count is-none">ไม่กิน <b>{{ feeding.counts.none }}</b></span>
-        <span class="fd-count is-little">กินน้อย <b>{{ feeding.counts.little }}</b></span>
-        <span class="fd-count">ทั้งหมด {{ feeding.counts.total }} ตัว</span>
+      <!-- ขั้น 1: ให้อาหาร · 2 ทางเลือกใหญ่ (เสียงก่อน = แนะนำ) -->
+      <div v-if="feeding.phase === 'feed'" class="fd-choices">
+        <button type="button" class="fd-choice is-voice" data-tour="feed-voice" @click="emit('voice', 'feed')">
+          <span class="fd-choice-icon" aria-hidden="true"><i class="pi pi-volume-up" /></span>
+          <span class="fd-choice-text">
+            <b>เดินให้อาหารแบบเสียง <span class="fd-choice-tag">แนะนำ</span></b>
+            <small>มือถือพูดบอกทีละกล่องว่าให้อะไร กี่ชิ้น ไม่ต้องจ้องจอ</small>
+          </span>
+        </button>
+        <button type="button" class="fd-choice" :disabled="busy === 'fed'" @click="onFed">
+          <span class="fd-choice-icon" aria-hidden="true"><i class="pi" :class="busy === 'fed' ? 'pi-spin pi-spinner' : 'pi-check'" /></span>
+          <span class="fd-choice-text">
+            <b>ให้อาหารครบแล้ว</b>
+            <small>ให้เองครบทุกกล่องแล้ว กดตรงนี้ แล้วไปขั้นที่ 2</small>
+          </span>
+        </button>
       </div>
 
-      <div class="flex flex-col gap-1">
-        <span class="text-sm text-muted-color">แตะกล่องเพื่อ</span>
-        <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" :allow-empty="false" class="fd-mode" />
-      </div>
+      <!-- ขั้น 2: บันทึกการกิน -->
+      <template v-else>
+        <div v-if="mode !== 'food'" class="flex flex-col gap-1">
+          <span class="text-sm text-muted-color">แตะกล่องบนผังเพื่อ</span>
+          <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" :allow-empty="false" class="fd-mode" aria-label="แตะกล่องบนผังเพื่อ" />
+        </div>
+        <div v-if="mode === 'record'" class="fd-taps">
+          <span>แตะกล่อง 1 ครั้ง <b class="is-none">❌ ไม่กิน</b></span>
+          <span>2 ครั้ง <b class="is-little">🟠 กินน้อย</b></span>
+          <span>3 ครั้ง <b>✅ กินหมด</b></span>
+        </div>
+        <div class="fd-counts" aria-live="polite">
+          <span class="fd-count is-none">ไม่กิน <b>{{ feeding.counts.none }}</b></span>
+          <span class="fd-count is-little">กินน้อย <b>{{ feeding.counts.little }}</b></span>
+          <span class="fd-count">ทั้งหมด {{ feeding.counts.total }} ตัว</span>
+        </div>
+        <div class="fd-choices">
+          <button type="button" class="fd-choice" data-tour="feed-voice" @click="emit('voice', 'collect')">
+            <span class="fd-choice-icon" aria-hidden="true"><i class="pi pi-volume-up" /></span>
+            <span class="fd-choice-text">
+              <b>เก็บเศษแบบเสียง</b>
+              <small>มือถือพูดทีละกล่อง แตะ ไม่กิน / กินน้อย บนจอ</small>
+            </span>
+          </button>
+          <button type="button" class="fd-choice is-main" :disabled="busy === 'close'" @click="onClose">
+            <span class="fd-choice-icon" aria-hidden="true"><i class="pi" :class="busy === 'close' ? 'pi-spin pi-spinner' : 'pi-check'" /></span>
+            <span class="fd-choice-text">
+              <b>เสร็จแล้ว ปิดรอบ</b>
+              <small>ไม่กิน {{ feeding.counts.none }} · กินน้อย {{ feeding.counts.little }} · ที่เหลือกินหมด</small>
+            </span>
+          </button>
+        </div>
+      </template>
 
-      <!-- แบ่งอาหารบางกล่อง -->
+      <!-- บางกล่องให้อาหารคนละอย่าง (ใช้ไม่บ่อย → ซ่อนไว้หลังลิงก์) -->
+      <button v-if="activeItems.length > 1" type="button" class="fd-link" @click="toggleSplit">
+        <i class="pi" :class="mode === 'food' ? 'pi-times' : 'pi-th-large'" />
+        {{ mode === 'food' ? 'ปิดการแบ่งอาหาร' : 'บางกล่องให้อาหารคนละอย่าง' }}
+      </button>
       <div v-if="mode === 'food'" class="fd-split">
         <div class="text-sm">แตะเลือกกล่อง หรือเลือกทั้งแถว แล้วเลือกอาหาร · เลือกอยู่ <b>{{ props.pickedCount }}</b> กล่อง</div>
         <div class="fd-row-chips">
@@ -188,18 +248,6 @@ const modeOptions = computed(() => [
           </Button>
         </div>
       </div>
-
-      <div class="fd-feed-actions">
-        <Button
-          :label="feeding.phase === 'feed' ? 'เดินให้อาหารแบบเสียง' : 'เก็บเศษแบบเสียง'"
-          icon="pi pi-volume-up"
-          severity="secondary"
-          outlined
-          @click="emit('voice', feeding.phase === 'feed' ? 'feed' : 'collect')"
-        />
-        <Button v-if="feeding.phase === 'feed'" label="ให้อาหารแล้ว" icon="pi pi-check" class="fd-main-btn" :loading="busy === 'fed'" @click="onFed" />
-        <Button v-else label="เสร็จแล้ว" icon="pi pi-check" class="fd-main-btn" :loading="busy === 'close'" @click="onClose" />
-      </div>
     </div>
 
     <!-- ยังไม่ถึงเวลา -->
@@ -216,7 +264,7 @@ const modeOptions = computed(() => [
       </div>
       <div v-for="s in data.shortages" :key="s.itemId" class="fd-short">
         <i class="pi pi-exclamation-triangle" />
-        <span class="flex-1">{{ name(s.itemId)?.name }}มี {{ s.have }} ต้องใช้ {{ s.need }} — ซื้อเพิ่มหรือเปลี่ยนอาหารในแผน</span>
+        <span class="flex-1">{{ name(s.itemId)?.name }}มี {{ s.have }} ต้องใช้ {{ s.need }} ซื้อเพิ่มหรือเปลี่ยนอาหารในแผน</span>
         <Button label="ไปหน้าอาหาร" size="small" severity="warn" @click="router.push('/feed')" />
       </div>
       <div class="fd-feed-actions">
@@ -281,9 +329,175 @@ const modeOptions = computed(() => [
     min-height: 3rem;
   }
 }
-.fd-main-btn {
-  flex: 1 1 12rem;
-  font-size: 1.1rem;
+// ── 2 ขั้น ① ให้อาหาร → ② บันทึกการกิน ──
+.fd-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.92rem;
+  color: var(--text-color-secondary);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    border: 2px solid var(--fd-line);
+    font-size: 0.8rem;
+  }
+  .is-now {
+    color: var(--text-color);
+    font-weight: 600;
+    b {
+      border-color: var(--p-primary-color);
+      background: var(--p-primary-color);
+      color: var(--p-primary-contrast-color);
+    }
+  }
+  .is-done b {
+    border-color: #16a34a;
+    background: #16a34a;
+    color: #fff;
+  }
+}
+.is-record .fd-steps .is-now b {
+  border-color: #f59e0b;
+  background: #f59e0b;
+  color: #1f1300;
+}
+
+// ทางเลือกใหญ่ (การ์ดกดได้ทั้งใบ) · จอกว้าง = 2 ใบเรียงข้างกัน
+.fd-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.6rem;
+}
+.fd-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 2px solid var(--fd-line);
+  background: var(--surface-card);
+  color: var(--text-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  // ทางที่แนะนำ / ปุ่มหลักของขั้น = พื้นสีหลัก
+  &.is-voice,
+  &.is-main {
+    border-color: var(--p-primary-color);
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+    small {
+      color: inherit;
+      opacity: 0.9;
+    }
+    &:hover:not(:disabled) {
+      background: var(--p-primary-hover-color, var(--p-primary-color));
+    }
+    .fd-choice-icon {
+      background: rgba(255, 255, 255, 0.22);
+      color: inherit;
+    }
+  }
+}
+.fd-choice-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--p-primary-500) 16%, transparent);
+  color: var(--p-primary-color);
+  font-size: 1.2rem;
+}
+.fd-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+
+  b {
+    font-size: 1.1rem;
+    line-height: 1.3;
+  }
+  small {
+    font-size: 0.88rem;
+    line-height: 1.35;
+    color: var(--text-color-secondary);
+  }
+}
+.fd-choice-tag {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #1f1300;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 0.15em;
+}
+
+.fd-taps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.92rem;
+  color: var(--text-color-secondary);
+
+  b {
+    color: var(--text-color);
+    font-weight: 600;
+  }
+  .is-none {
+    color: #dc2626;
+  }
+  .is-little {
+    color: #d97706;
+  }
+}
+
+.fd-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-primary-color);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .fd-short {
   display: flex;

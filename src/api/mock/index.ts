@@ -124,7 +124,7 @@ export const mockApi: ApiClient = {
     me: async () => ({ access: { ...me.access }, slips: [], subscriptions: [] }),
     createSlip: async () => {
       await wait()
-      throw new ApiError('เดโมส่งสลิปไม่ได้ — สมัครใช้งานจริงได้ที่ระบบตัวจริง', 400)
+      throw new ApiError('เดโมส่งสลิปไม่ได้ สมัครใช้งานจริงได้ที่ระบบตัวจริง', 400)
     },
   },
 

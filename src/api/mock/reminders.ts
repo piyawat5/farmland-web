@@ -212,7 +212,7 @@ function sync(now = new Date()) {
   }
   // อาหารใกล้หมด (พอไม่ถึง 2 รอบ)
   const low = lowFeedItems()
-  for (const f of low) pushTask({ systemId: null, ruleId: null, kind: 'FEED_LOW', title: `${f.name}ใกล้หมด — ซื้อเพิ่ม`, priority: 'MEDIUM', dueAt: now, refId: f.id, openKey: `feed:${f.id}` })
+  for (const f of low) pushTask({ systemId: null, ruleId: null, kind: 'FEED_LOW', title: `${f.name}ใกล้หมด ซื้อเพิ่ม`, priority: 'MEDIUM', dueAt: now, refId: f.id, openKey: `feed:${f.id}` })
   for (const t of rdb.tasks) {
     if (t.kind === 'FEED_LOW' && t.status === 'OPEN' && !low.some((f) => f.id === t.refId)) closeAuto(t, now)
   }
@@ -318,7 +318,7 @@ export function waterTested(systemId: number, at: Date, retest: boolean) {
 }
 
 function checkSchedule(repeat: RepeatType, everyDays: number | null | undefined, weekdays: number[], startDate?: string | null) {
-  if (repeat === 'EVERY_DAYS' && !(everyDays && everyDays >= 1 && everyDays <= 365)) throw new ApiError('ใส่จำนวนวัน 1–365', 400)
+  if (repeat === 'EVERY_DAYS' && !(everyDays && everyDays >= 1 && everyDays <= 365)) throw new ApiError('ใส่จำนวนวัน 1-365', 400)
   if (repeat === 'WEEKDAYS' && !weekdays.length) throw new ApiError('เลือกวันอย่างน้อย 1 วัน', 400)
   if (repeat === 'ONCE' && !startDate) throw new ApiError('เลือกวันที่จะให้เตือน', 400)
 }
@@ -481,7 +481,7 @@ export const mockReminders: ApiClient['reminders'] = {
   removeRule: async (id) => {
     await wait()
     const r = findRule(id)
-    if (r.defaultKey) throw new ApiError('เรื่องเริ่มต้นลบไม่ได้ — ปิดสวิตช์แทนได้', 400)
+    if (r.defaultKey) throw new ApiError('เรื่องเริ่มต้นลบไม่ได้ ปิดสวิตช์แทนได้', 400)
     rdb.rules = rdb.rules.filter((x) => x.id !== id)
     rdb.tasks = rdb.tasks.filter((t) => t.ruleId !== id)
   },
@@ -519,6 +519,6 @@ export const mockReminders: ApiClient['reminders'] = {
 
   testEmail: async () => {
     await wait()
-    throw new ApiError('เดโมไม่ส่งอีเมลจริง — ระบบจริงจะส่งสรุปงานไปที่อีเมลนี้', 400)
+    throw new ApiError('เดโมไม่ส่งอีเมลจริง ระบบจริงจะส่งสรุปงานไปที่อีเมลนี้', 400)
   },
 }

@@ -171,16 +171,32 @@ function state(systemId: number): WaterState {
 export function waterAttention(): AttentionItem[] {
   if (!farmDb.systems.length) return []
   seed()
-  let missing = 0
-  let pending = 0
+  // เหมือน backend: แยกตามระบบ · ลำดับนำทาง ตั้งเกณฑ์ → วัดครั้งแรก → ทำตามคำแนะนำ
+  const missing: { id: number; name: string; n: number }[] = []
+  const noTest: { id: number; name: string }[] = []
+  const pending: { id: number; name: string; n: number }[] = []
   for (const s of farmDb.systems) {
     ensure(s.id)
-    missing += paramsOf(s.id).filter((p) => p.active && p.min == null && p.max == null).length
-    pending += evaluate(s.id).advice.filter(isPending).length
+    const miss = paramsOf(s.id).filter((p) => p.active && p.min == null && p.max == null).length
+    if (miss) missing.push({ id: s.id, name: s.name, n: miss })
+    else if (!testsOf(s.id).length) noTest.push({ id: s.id, name: s.name })
+    const pend = evaluate(s.id).advice.filter(isPending).length
+    if (pend) pending.push({ id: s.id, name: s.name, n: pend })
   }
+  const total = farmDb.systems.length
+  const pre = (names: string[]) => (total > 1 && names.length ? `${names.join(', ')}: ` : '')
   const items: AttentionItem[] = []
-  if (missing) items.push({ key: 'water_targets_missing', level: 'setup', menu: 'water', target: 'water-targets', title: `ยังไม่ได้ตั้งเกณฑ์ค่าน้ำ ${missing} ค่า`, cta: 'ตั้งเกณฑ์', count: missing })
-  if (pending) items.push({ key: 'water_action', level: 'warn', menu: 'water', target: 'water-advice', title: `ค่าน้ำหลุดเกณฑ์ ${pending} ค่า — ดูว่าต้องใส่อะไร`, cta: 'ดู', count: pending })
+  if (missing.length) {
+    const n = missing.reduce((a, x) => a + x.n, 0)
+    items.push({ key: 'water_targets_missing', level: 'setup', menu: 'water', target: 'water-targets', title: `${pre(missing.map((x) => x.name))}ยังไม่ได้ตั้งเกณฑ์ค่าน้ำ ${n} ค่า`, cta: 'ตั้งเกณฑ์', count: n, systemIds: missing.map((x) => x.id) })
+  }
+  if (noTest.length) {
+    items.push({ key: 'water_first_test', level: 'setup', menu: 'water', target: 'water-record', title: `${pre(noTest.map((x) => x.name))}ตั้งเกณฑ์แล้ว วัดค่าน้ำครั้งแรกเลย`, cta: 'บันทึกค่าน้ำ', systemIds: noTest.map((x) => x.id) })
+  }
+  if (pending.length) {
+    const n = pending.reduce((a, x) => a + x.n, 0)
+    items.push({ key: 'water_action', level: 'warn', menu: 'water', target: 'water-advice', title: `${pre(pending.map((x) => x.name))}ค่าน้ำหลุดเกณฑ์ ${n} ค่า ดูว่าต้องใส่อะไร`, cta: 'ดู', count: n, systemIds: pending.map((x) => x.id) })
+  }
   return items
 }
 

@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAttentionStore } from '@/stores/attention'
 import { useFarmStore } from '@/stores/farm'
 import { layoutOf } from '@/lib/farm'
 
 // ตัวเลือกระบบปูบนแถบบน (ข้อ 4.6.6: ปุ่ม "เพิ่มระบบปู" อยู่ในนี้ ไม่ปนกับปุ่มในหน้ากล่องปู)
 const farm = useFarmStore()
+const attention = useAttentionStore()
 const router = useRouter()
+/** ระบบที่ยังมีเรื่องค้าง (ตั้งเกณฑ์น้ำ/แผนอาหาร …) → ⚠ ข้างชื่อ ให้รู้ว่าต้องสลับไประบบไหน */
+const needs = computed(() => new Set(attention.items.flatMap((i) => i.systemIds ?? [])))
+const otherNeeds = computed(() => farm.systems.some((s) => s.id !== farm.current?.id && needs.value.has(s.id)))
 const pop = ref<{ toggle: (e: Event) => void; hide: () => void } | null>(null)
 
 function choose(id: number) {
@@ -24,6 +29,7 @@ function addNew() {
   <div v-if="farm.current">
     <button type="button" class="fd-switch" aria-label="เลือกระบบปู" @click="pop?.toggle($event)">
       <span class="truncate">{{ farm.current.name }}</span>
+      <i v-if="otherNeeds" class="pi pi-exclamation-triangle fd-switch-warn" aria-label="ระบบอื่นมีเรื่องค้าง" />
       <i class="pi pi-chevron-down text-xs" />
     </button>
     <Popover ref="pop">
@@ -32,7 +38,7 @@ function addNew() {
         <button v-for="s in farm.systems" :key="s.id" type="button" class="fd-switch-row" :class="{ 'is-active': s.id === farm.current.id }" @click="choose(s.id)">
           <i class="pi" :class="s.id === farm.current.id ? 'pi-check-circle' : 'pi-circle'" />
           <span class="flex-1 min-w-0 text-left">
-            <span class="block truncate font-medium">{{ s.name }}</span>
+            <span class="block truncate font-medium">{{ s.name }} <i v-if="needs.has(s.id)" class="pi pi-exclamation-triangle fd-switch-warn" /></span>
             <span class="block text-sm text-muted-color">{{ layoutOf(s.layout).label }} · ปู {{ s.aliveCrabs }} ตัว</span>
           </span>
         </button>
@@ -64,6 +70,12 @@ function addNew() {
     max-width: 7.5rem;
     padding: 0 0.6rem;
   }
+}
+
+.fd-switch-warn,
+.fd-switch-row.is-active .pi.fd-switch-warn {
+  color: #f59e0b;
+  font-size: 0.85rem;
 }
 
 .fd-switch-menu {

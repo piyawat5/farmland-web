@@ -136,7 +136,7 @@ function remove(a: AdminAnnouncement) {
 function resetAcks(a: AdminAnnouncement) {
   confirm.require({
     header: 'ให้ทุกคนเห็นอีกรอบ?',
-    message: `ล้างการรับทราบ ${a.ackCount} คน — ${a.kind === 'MUST_READ' ? 'ป๊อปอัปจะเด้งใหม่' : 'การ์ดจะกลับมาบนหน้าแรก'}`,
+    message: `ล้างการรับทราบ ${a.ackCount} คน ${a.kind === 'MUST_READ' ? 'ป๊อปอัปจะเด้งใหม่' : 'การ์ดจะกลับมาบนหน้าแรก'}`,
     acceptLabel: 'ให้เห็นอีกรอบ',
     rejectLabel: 'ยังก่อน',
     accept: async () => {

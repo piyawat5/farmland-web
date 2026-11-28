@@ -1,5 +1,5 @@
 import { ApiError, type ApiClient } from '../contract'
-import type { AttentionItem, EatResult, FeedCurrent, FeedForecast, FeedItem, FeedPattern, FeedRoundRow, PlanData, StockMove } from '../types'
+import type { AttentionItem, EatResult, FeedCurrent, FeedForecast, FeedItem, FeedPattern, FeedRoundRow, PlanData, StockMove, StockQtyInput } from '../types'
 import { farmDb } from './farm'
 import { addDays, dayPlan, feedTimeOn, startOfDay, ymd, type DayOverride } from '@/lib/feedCycle'
 import { analyzeFeeding, type AnCheck, type AnEntry } from '@/lib/feedAnalysis'
@@ -12,8 +12,8 @@ import { analyzeFeeding, type AnCheck, type AnEntry } from '@/lib/feedAnalysis'
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms))
 const clone = <T>(x: T): T => structuredClone(x)
 
-type MItem = { id: number; name: string; emoji: string | null; unit: string; qty: number; stockSet: boolean; active: boolean; sortOrder: number }
-type MMove = { id: number; itemId: number; kind: 'BUY' | 'USE' | 'ADJUST'; qty: number; priceTHB: number | null; roundId: number | null; note: string | null; at: Date }
+type MItem = { id: number; name: string; emoji: string | null; unit: string; qty: number; stockSet: boolean; active: boolean; sortOrder: number; piecesPerKg?: number | null }
+type MMove = { id: number; itemId: number; kind: 'BUY' | 'USE' | 'ADJUST'; qty: number; kg?: number | null; priceTHB: number | null; roundId: number | null; note: string | null; at: Date }
 type MPlan = { id: number; systemId: number; active: boolean; onDays: number; offDays: number; anchorDate: string; timeOfDay: string; pattern: FeedPattern; itemId: number | null; altItemId: number | null; piecesPerCrab: number; createdAt: Date }
 type MRound = { id: number; systemId: number; feedDate: string; dueAt: Date; status: 'OPEN' | 'DONE' | 'SKIPPED'; fedAt: Date | null; closedAt: Date | null; autoClosed: boolean; reviewPending: boolean }
 type MEntry = { roundId: number; crabId: number; boxId: number | null; itemId: number | null; pieces: number; result: EatResult }
@@ -163,7 +163,7 @@ export function feedBuys() {
     .filter((m) => m.kind === 'BUY' && m.priceTHB != null)
     .map((m) => {
       const it = fdb.items.find((i) => i.id === m.itemId)
-      return { id: m.id, at: m.at, qty: m.qty, priceTHB: m.priceTHB!, note: m.note, itemName: it?.name ?? '', unit: it?.unit ?? '' }
+      return { id: m.id, at: m.at, qty: m.qty, kg: m.kg ?? null, priceTHB: m.priceTHB!, note: m.note, itemName: it?.name ?? '', unit: it?.unit ?? '' }
     })
 }
 
@@ -253,10 +253,20 @@ export function feedAttention(): AttentionItem[] {
   feedSync()
   ensureItems()
   const items: AttentionItem[] = []
-  if (fdb.plans.length < farmDb.systems.length) items.push({ key: 'feeding_plan_missing', level: 'setup', menu: 'feed', target: 'feed-plan', title: 'ยังไม่ได้ตั้งแผนให้อาหาร', cta: 'ตั้งแผน' })
-  if (!fdb.items.some((i) => i.active && i.stockSet)) items.push({ key: 'feed_stock_missing', level: 'setup', menu: 'feed', target: 'feed-stock', title: 'ยังไม่ได้ใส่จำนวนอาหารที่มี', cta: 'ใส่สต็อก' })
+  // เหมือน backend: แผนต่อระบบ → จำนวนอาหารที่อยู่ในแผน (⚠ ที่ปุ่ม "ซื้อ" ของอาหารนั้น)
+  const total = farmDb.systems.length
+  const noPlan = farmDb.systems.filter((s) => !fdb.plans.some((p) => p.systemId === s.id))
+  if (noPlan.length) {
+    items.push({ key: 'feeding_plan_missing', level: 'setup', menu: 'feed', target: 'feed-plan', title: `${total > 1 ? `${noPlan.map((s) => s.name).join(', ')}: ` : ''}ยังไม่ได้ตั้งแผนให้อาหาร`, cta: 'ตั้งแผน', systemIds: noPlan.map((s) => s.id) })
+  }
+  const active = fdb.items.filter((i) => i.active)
+  const inPlan = new Set(fdb.plans.flatMap((p) => [p.itemId, p.pattern === 'ALTERNATE' ? p.altItemId : null]).filter((x): x is number => x != null))
+  const unstocked = fdb.plans.length ? active.filter((i) => inPlan.has(i.id) && !i.stockSet) : active.some((i) => i.stockSet) ? [] : active
+  if (unstocked.length) {
+    items.push({ key: 'feed_stock_missing', level: 'setup', menu: 'feed', target: 'feed-stock-set', title: fdb.plans.length ? `ใส่จำนวน${unstocked.map((i) => i.name).join(', ')}ที่มี ระบบจะเตือนก่อนหมด` : 'ยังไม่ได้ใส่จำนวนอาหารที่มี', cta: 'ใส่จำนวน', itemIds: unstocked.map((i) => i.id) })
+  }
   const low = lowFeedItems()
-  if (low.length) items.push({ key: 'feed_low', level: 'warn', menu: 'feed', target: 'feed-stock', title: `${low.map((i) => i.name).join(', ')}ใกล้หมด — พอไม่ถึง 2 รอบ`, cta: 'ซื้อเพิ่ม', count: low.length })
+  if (low.length) items.push({ key: 'feed_low', level: 'warn', menu: 'feed', target: 'feed-low', title: `${low.map((i) => i.name).join(', ')}ใกล้หมด พอไม่ถึง 2 รอบ`, cta: 'ซื้อเพิ่ม', count: low.length, itemIds: low.map((i) => i.id) })
   const review = fdb.rounds.filter((r) => r.reviewPending).length
   if (review) items.push({ key: 'feeding_review', level: 'warn', menu: 'crabs', target: 'crabs-feed-review', title: 'มีรอบให้อาหารที่ระบบปิดให้ รอคุณยืนยัน', cta: 'ดู', count: review })
   return items
@@ -275,7 +285,15 @@ const findRound = (id: number) => {
 const assertSystem = (id: number) => {
   if (!farmDb.systems.some((s) => s.id === id)) throw new ApiError('ไม่พบระบบปูนี้', 404)
 }
-const shapeItem = (it: MItem, fc?: Map<number, FeedForecast>): FeedItem => ({ ...it, forecast: fc?.get(it.id) ?? null })
+const shapeItem = (it: MItem, fc?: Map<number, FeedForecast>): FeedItem => ({ ...it, piecesPerKg: it.piecesPerKg ?? null, forecast: fc?.get(it.id) ?? null })
+
+function resolveQty(input: StockQtyInput): { qty: number; kg: number | null; perKg: number | null } {
+  if (input.kg != null) {
+    if (!(input.piecesPerKg && input.piecesPerKg > 0)) throw new ApiError('บอกด้วยว่า 1 กก. ได้ประมาณกี่ชิ้น', 400)
+    return { qty: Math.round(input.kg * input.piecesPerKg), kg: input.kg, perKg: input.piecesPerKg }
+  }
+  return { qty: input.qty, kg: null, perKg: null }
+}
 
 function planData(systemId: number): PlanData {
   seed()
@@ -326,22 +344,28 @@ export const mockFeed: ApiClient['feed'] = {
     const it = findItem(id)
     if (input.active === false && fdb.plans.some((p) => p.itemId === id || p.altItemId === id)) throw new ApiError('อาหารนี้อยู่ในแผนให้อาหาร เปลี่ยนแผนก่อนแล้วค่อยลบ', 400)
     if (input.name && fdb.items.some((i) => i.id !== id && i.name === input.name!.trim())) throw new ApiError('มีอาหารชื่อนี้แล้ว', 400)
-    Object.assign(it, { name: input.name?.trim() || it.name, emoji: input.emoji !== undefined ? input.emoji : it.emoji, unit: input.unit?.trim() || it.unit, active: input.active ?? it.active })
+    Object.assign(it, { name: input.name?.trim() || it.name, emoji: input.emoji !== undefined ? input.emoji : it.emoji, unit: input.unit?.trim() || it.unit, active: input.active ?? it.active, piecesPerKg: input.piecesPerKg !== undefined ? input.piecesPerKg : it.piecesPerKg })
   },
+  // เหมือน backend stock.service buy/recount: ใส่เป็นกิโล = กก. × ชิ้นต่อกิโล (ปัดเต็ม) แล้วจำค่าชิ้นต่อกิโลไว้ที่อาหาร
   buy: async (id, input) => {
     await wait()
     const it = findItem(id)
-    if (!(input.qty > 0)) throw new ApiError('ใส่จำนวนที่ซื้อ', 400)
-    fdb.moves.push({ id: ++fdb.seq.move, itemId: id, kind: 'BUY', qty: input.qty, priceTHB: input.priceTHB ?? null, roundId: null, note: input.note ?? null, at: new Date() })
-    it.qty = it.stockSet ? it.qty + input.qty : input.qty
+    const { qty, kg, perKg } = resolveQty(input)
+    if (!(qty > 0)) throw new ApiError('ใส่จำนวนที่ซื้อ', 400)
+    fdb.moves.push({ id: ++fdb.seq.move, itemId: id, kind: 'BUY', qty, kg, priceTHB: input.priceTHB ?? null, roundId: null, note: input.note ?? null, at: new Date() })
+    it.qty = it.stockSet ? it.qty + qty : qty
     it.stockSet = true
+    if (perKg) it.piecesPerKg = perKg
   },
-  recount: async (id, qty) => {
+  recount: async (id, input) => {
     await wait()
     const it = findItem(id)
-    fdb.moves.push({ id: ++fdb.seq.move, itemId: id, kind: 'ADJUST', qty: it.stockSet ? qty - it.qty : qty, priceTHB: null, roundId: null, note: `นับใหม่ = ${qty}`, at: new Date() })
+    const { qty, kg, perKg } = resolveQty(input)
+    if (!(qty >= 0)) throw new ApiError('จำนวนต้องไม่ติดลบ', 400)
+    fdb.moves.push({ id: ++fdb.seq.move, itemId: id, kind: 'ADJUST', qty: it.stockSet ? qty - it.qty : qty, kg, priceTHB: null, roundId: null, note: kg != null ? `นับใหม่ ≈ ${kg} กก. = ${qty}` : `นับใหม่ = ${qty}`, at: new Date() })
     it.qty = qty
     it.stockSet = true
+    if (perKg) it.piecesPerKg = perKg
   },
   moves: async (id) => {
     await wait()
@@ -352,7 +376,7 @@ export const mockFeed: ApiClient['feed'] = {
       .slice(0, 40)
       .map((m): StockMove => {
         const r = fdb.rounds.find((x) => x.id === m.roundId)
-        return { id: m.id, kind: m.kind, qty: m.qty, priceTHB: m.priceTHB, note: m.note, at: m.at.toISOString(), round: r ? { feedDate: r.feedDate, systemName: farmDb.systems.find((s) => s.id === r.systemId)?.name ?? '' } : null }
+        return { id: m.id, kind: m.kind, qty: m.qty, kg: m.kg ?? null, priceTHB: m.priceTHB, note: m.note, at: m.at.toISOString(), round: r ? { feedDate: r.feedDate, systemName: farmDb.systems.find((s) => s.id === r.systemId)?.name ?? '' } : null }
       })
   },
   plan: async (systemId) => {

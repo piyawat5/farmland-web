@@ -40,8 +40,8 @@ function changed() {
   compareRef.value?.reload()
   allRef.value?.reload()
 }
-function openLots(lotId: number) {
-  router.push(`/crabs?action=lots&lot=${lotId}`)
+function openLots(lotId: number, edit = false) {
+  router.push(`/crabs?action=lots&lot=${lotId}${edit ? '&edit=1' : ''}`)
 }
 function openSale(id: number) {
   crabId.value = null

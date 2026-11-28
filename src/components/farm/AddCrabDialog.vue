@@ -66,7 +66,7 @@ const hasCheck = computed(() => draft.value.weightG != null || draft.value.pct !
 
 async function save() {
   const b = box.value
-  if (!b || (hasCheck.value && problem.value) || busy.value) return
+  if (!b || (hasCheck.value && problem.value) || busy.value || saving.value) return
   saving.value = true
   try {
     const crab = await api.crabs.create({
@@ -99,7 +99,7 @@ async function save() {
         <template v-if="lotChoice === NEW_LOT">
           <span class="text-sm text-muted-color">ล็อตใหม่ วันที่รับ = {{ fmtDayLong(new Date()) }} (ถ้ารับหลายตัว ใช้ปุ่ม "รับปูเข้า" จะเร็วกว่า)</span>
           <SelectOrCreate v-model="sellerId" type="SELLER" placeholder="ซื้อจากใคร (ไม่ใส่ก็ได้)" />
-          <InputNumber v-model="cost" :min="0" placeholder="ราคา (บาท) — ใส่ทีหลังได้" class="w-full" input-class="w-full" />
+          <InputNumber v-model="cost" :min="0" placeholder="ราคา (บาท) ใส่ทีหลังได้" class="w-full" input-class="w-full" />
         </template>
       </div>
 

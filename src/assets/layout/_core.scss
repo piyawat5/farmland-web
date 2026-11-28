@@ -20,6 +20,13 @@ a {
     text-decoration: none;
 }
 
+// ตัวอย่างในช่องกรอก: ตัวบาง + สีจาง (preset.ts) ไม่ให้ดูเหมือนกรอกค่าไว้แล้ว
+input::placeholder,
+textarea::placeholder {
+    font-weight: 300;
+    opacity: 1;
+}
+
 .layout-wrapper {
     min-height: 100vh;
 }

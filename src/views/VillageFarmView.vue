@@ -209,7 +209,7 @@ async function toggleRide() {
   try {
     const on = !myCfg.value.riding
     await village.saveAvatar({ ...myCfg.value, riding: on, hat: myCfg.value.hat === 'none' ? null : myCfg.value.hat, accessory: myCfg.value.accessory === 'none' ? null : myCfg.value.accessory, pet: myCfg.value.pet === 'none' ? null : myCfg.value.pet })
-    toast.add({ severity: 'success', summary: on ? `ขึ้นหลัง${mountName.value}แล้ว — เดินเร็วขึ้น 2 เท่า` : 'ลงเดินเองแล้ว', life: 2500 })
+    toast.add({ severity: 'success', summary: on ? `ขึ้นหลัง${mountName.value}แล้ว เดินเร็วขึ้น 2 เท่า` : 'ลงเดินเองแล้ว', life: 2500 })
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
   } finally {
@@ -273,7 +273,7 @@ async function setOpen(v: boolean) {
   try {
     await api.village.setOpen(systemId.value, v)
     snap.value.system.villageOpen = v
-    toast.add({ severity: 'success', summary: v ? 'เปิดฟาร์มให้เพื่อนบ้านทุกคนแล้ว' : 'ปิดแล้ว — เข้าได้เฉพาะคนที่อนุญาต', life: 2500 })
+    toast.add({ severity: 'success', summary: v ? 'เปิดฟาร์มให้เพื่อนบ้านทุกคนแล้ว' : 'ปิดแล้ว เข้าได้เฉพาะคนที่อนุญาต', life: 2500 })
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
   } finally {
@@ -309,7 +309,7 @@ async function sendLetter(body: string, mood: string | null) {
     const l = await api.village.writeLetter(systemId.value, { ...letterSpot.value, body, mood })
     letters.value = [...letters.value, l]
     letterOpen.value = false
-    toast.add({ severity: 'success', summary: 'ฝากจดหมายไว้แล้ว — เจ้าของฟาร์มจะเห็น ⚠ ที่เมนูหมู่บ้าน', life: 3500 })
+    toast.add({ severity: 'success', summary: 'ฝากจดหมายไว้แล้ว เจ้าของฟาร์มจะเห็น ⚠ ที่เมนูหมู่บ้าน', life: 3500 })
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 5000 })
   } finally {
@@ -372,7 +372,7 @@ const menuItems = computed(() => [
         <div class="text-sm text-muted-color truncate">{{ isOwner ? 'ฟาร์มของคุณ' : `ของ ${snap?.system.owner.name ?? 'เพื่อนบ้าน'}` }}</div>
       </div>
 
-      <span v-if="snap" class="fs-live" :class="{ on: live }" :title="live ? 'เห็นเพื่อนบ้านเดินแบบสด ๆ' : 'ต่อสายไม่ได้ — เดินคนเดียว คนอื่นมองไม่เห็นคุณ'">
+      <span v-if="snap" class="fs-live" :class="{ on: live }" :title="live ? 'เห็นเพื่อนบ้านเดินแบบสด ๆ' : 'ต่อสายไม่ได้ เดินคนเดียว คนอื่นมองไม่เห็นคุณ'">
         <i :class="live ? 'pi pi-users' : 'pi pi-wifi'" /> {{ live ? peers.length + 1 : '' }}<span class="fs-live-text">{{ live ? ' คน' : 'ออฟไลน์' }}</span>
       </span>
 

@@ -15,7 +15,7 @@ import type {
   VillagePerson,
   VillageUser,
 } from '../types'
-import { boxCode } from '@/lib/farm'
+import { sideBoxCode } from '@/lib/farm'
 import { statusOf } from '@/lib/water'
 import { buildWorld, isBlocked } from '@/lib/village/world'
 import { farmDb, lastOf } from './farm'
@@ -96,7 +96,7 @@ function makeBoxes(systemId: number, layout: SystemLayout, rows: number, cols: n
           const days = Math.floor(rnd() * 40) + 3
           crabs.push({
             id: ++crabSeq,
-            name: boxCode(row, col),
+            name: sideBoxCode(side, rows, row, col),
             type,
             cableTieColor: ['#e53935', '#fdd835', '#43a047', '#1e88e5', null][Math.floor(rnd() * 5)],
             lastWeightG: Math.round(220 + rnd() * 200),
@@ -106,7 +106,7 @@ function makeBoxes(systemId: number, layout: SystemLayout, rows: number, cols: n
             days,
           })
         }
-        out.push({ id: ++id, side, row, col, code: boxCode(row, col), crabs })
+        out.push({ id: ++id, side, row, col, code: sideBoxCode(side, rows, row, col), crabs })
       }
   return out
 }

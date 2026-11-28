@@ -67,7 +67,9 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  // หน้าเดิมเปลี่ยนแค่ query (เช่น ล้าง ?action= หลังทำแล้ว / สลับแท็บ ?tab=) = ไม่เด้งขึ้นบนสุด
+  // (เจอในเทส: /crabs?action=feed เลื่อนไปแถบให้อาหารแล้ว router.replace({query:{}}) ดึงกลับขึ้นบนสุด)
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
 })
 
 router.beforeEach(async (to) => {

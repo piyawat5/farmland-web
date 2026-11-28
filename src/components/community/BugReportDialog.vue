@@ -46,7 +46,7 @@ async function send() {
     bugReport.sent++
     body.value = ''
     photos.value = []
-    toast.add({ severity: 'success', summary: 'ส่งเรื่องแล้ว ขอบคุณครับ 🙏', detail: 'ทีมงานจะตอบในเรื่องนี้ — ดูได้ที่เมนู ไอเดีย & แจ้งปัญหา', life: 5000 })
+    toast.add({ severity: 'success', summary: 'ส่งเรื่องแล้ว ขอบคุณครับ 🙏', detail: 'ทีมงานจะตอบในเรื่องนี้ ดูได้ที่เมนู ไอเดีย & แจ้งปัญหา', life: 5000 })
     if (router.currentRoute.value.name !== 'community') return
     await router.replace({ name: 'community', query: { tab: 'bugs', bug: String(b.id) } })
   } catch (e) {

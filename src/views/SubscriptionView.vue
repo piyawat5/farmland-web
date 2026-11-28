@@ -50,13 +50,13 @@ const status = computed(() => {
         ? { tone: 'ok', icon: 'pi-verified', title: `${a.planName ?? 'แพ็กเกจ'} · ใช้ได้ตลอด`, text: 'ขอบคุณที่ใช้งานครับ' }
         : { tone: 'ok', icon: 'pi-verified', title: `ใช้งานได้ถึง${fmtDayLong(a.expiresAt)}`, text: `เหลืออีก ${a.daysLeft} วัน · ต่ออายุตอนนี้ได้เลย วันจะนับต่อจากวันหมดเดิม` }
     case 'GRACE':
-      return { tone: 'warn', icon: 'pi-exclamation-triangle', title: 'แพ็กเกจหมดอายุแล้ว', text: `ยังใช้ได้ถึง${fmtDayLong(a.graceUntil)} — ต่ออายุก่อนวันนั้นนะครับ` }
+      return { tone: 'warn', icon: 'pi-exclamation-triangle', title: 'แพ็กเกจหมดอายุแล้ว', text: `ยังใช้ได้ถึง${fmtDayLong(a.graceUntil)} ต่ออายุก่อนวันนั้นนะครับ` }
     case 'EXPIRED':
       return { tone: 'danger', icon: 'pi-clock', title: 'แพ็กเกจหมดอายุแล้ว', text: 'ข้อมูลฟาร์มยังอยู่ครบ ต่ออายุแล้วใช้ต่อได้ทันที' }
     case 'SUSPENDED':
       return { tone: 'danger', icon: 'pi-ban', title: 'บัญชีนี้ถูกระงับ', text: 'กรุณาติดต่อแอดมิน' }
     default:
-      return { tone: 'info', icon: 'pi-gift', title: 'ยินดีต้อนรับ! 🎉', text: 'บัญชียังไม่เปิดใช้งาน — เลือกแพ็กเกจ โอนเงิน แล้วส่งสลิป แอดมินจะเปิดให้เร็วที่สุด' }
+      return { tone: 'info', icon: 'pi-gift', title: 'ยินดีต้อนรับ! 🎉', text: 'บัญชียังไม่เปิดใช้งาน เลือกแพ็กเกจ โอนเงิน แล้วส่งสลิป แอดมินจะเปิดให้เร็วที่สุด' }
   }
 })
 
@@ -106,7 +106,8 @@ function onFile(e: Event) {
 }
 
 async function sendSlip() {
-  if (!slipFile.value || !selectedPlan.value) return
+  // กันกดซ้ำระหว่างอัปรูป/ส่ง (เจอจริง: กด 2 ครั้งได้สลิป 2 ใบห่างกัน 1 วิ) — เช็คก่อน await ใดๆ
+  if (sending.value || !slipFile.value || !selectedPlan.value) return
   sending.value = true
   try {
     const img = await api.uploads.image(slipFile.value, 'slip')
@@ -183,7 +184,7 @@ onMounted(load)
       </div>
 
       <Message v-if="pendingSlips.length" severity="warn" class="mt-4">
-        ส่งสลิปแล้ว {{ pendingSlips.length }} ใบ กำลังรอแอดมินตรวจ — เปิดหน้านี้ทิ้งไว้ได้ ระบบจะพาเข้าเองเมื่อเปิดใช้งาน
+        ส่งสลิปแล้ว {{ pendingSlips.length }} ใบ กำลังรอแอดมินตรวจ เปิดหน้านี้ทิ้งไว้ได้ ระบบจะพาเข้าเองเมื่อเปิดใช้งาน
       </Message>
 
       <template v-if="canBuy">
@@ -227,7 +228,7 @@ onMounted(load)
         <h2 class="fd-step"><span>3</span>ส่งรูปสลิป</h2>
         <div class="flex flex-col gap-3">
           <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFile" />
-          <button type="button" class="fd-slip-drop" :class="{ 'has-file': slipPreview }" @click="pickFile">
+          <button type="button" class="fd-slip-drop" :class="{ 'has-file': slipPreview }" :disabled="sending" @click="pickFile">
             <img v-if="slipPreview" :src="slipPreview" alt="รูปสลิป" />
             <template v-else>
               <i class="pi pi-image text-4xl" />
@@ -239,7 +240,7 @@ onMounted(load)
             label="ส่งสลิป"
             icon="pi pi-send"
             size="large"
-            :disabled="!slipFile || !selectedPlan || isDemo"
+            :disabled="!slipFile || !selectedPlan || isDemo || sending"
             :loading="sending"
             @click="sendSlip"
           />

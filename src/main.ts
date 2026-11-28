@@ -23,6 +23,18 @@ app.use(PrimeVue, {
     // ธีมมืด = class app-dark บน <html> (lib/theme.ts สลับให้)
     options: { darkModeSelector: '.app-dark', cssLayer: false },
   },
+  pt: {
+    // ช่องตัวเลขที่มีทศนิยม (ขีด · pH · กก. · เงิน): PrimeVue ตั้ง inputmode="numeric" เองเมื่อ minFractionDigits = 0
+    // → แป้น iPhone ไม่มีปุ่มจุด พิมพ์ "3.5 ขีด" ไม่ได้ (เจอจริงตอนทดสอบบนมือถือ) · ช่องจำนวนเต็มคงเป็น numeric
+    inputnumber: {
+      pcInputText: {
+        root: (opts: { parent?: { props?: { maxFractionDigits?: number } } }) => ({
+          // ตั้ง max-fraction-digits="0" = จำนวนเต็ม → numeric · ไม่ตั้ง = PrimeVue รับทศนิยมได้อยู่แล้ว → decimal
+          inputmode: opts?.parent?.props?.maxFractionDigits === 0 ? 'numeric' : 'decimal',
+        }),
+      },
+    },
+  },
   locale: {
     accept: 'ตกลง',
     reject: 'ยกเลิก',

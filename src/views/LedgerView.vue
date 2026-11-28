@@ -143,7 +143,7 @@ async function doExport() {
     if (!a) return
     from = ymdOf(a)
     to = ymdOf(b ?? a)
-    title = `บัญชีฟาร์ม ${fmtDayLong(a)} – ${fmtDayLong(b ?? a)}`
+    title = `บัญชีฟาร์ม ${fmtDayLong(a)} - ${fmtDayLong(b ?? a)}`
   }
   exporting.value = true
   try {
@@ -169,7 +169,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
       <div class="fd-top">
         <div class="flex-1 min-w-0">
           <h1 class="page-title">บัญชี</h1>
-          <p class="page-sub">ระบบลงให้เอง: ซื้อปู · ซื้ออาหาร · ขายปู · ค่าไฟ — ลงเองแค่ค่าใช้จ่ายอื่นๆ</p>
+          <p class="page-sub">ระบบลงให้เอง: ซื้อปู · ซื้ออาหาร · ขายปู · ค่าไฟ (ลงเองแค่ค่าใช้จ่ายอื่นๆ)</p>
         </div>
         <div class="fd-top-actions">
           <Button label="ลงรายการ" icon="pi pi-plus" data-tour="ledger-add" @click="newEntry()" />
@@ -213,7 +213,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
           <div class="fd-stat"><span>ต้นทุนปู</span><b>{{ fmtBaht(sum.direct) }}</b></div>
           <div class="fd-stat"><span>ค่าใช้จ่ายฟาร์ม</span><b>{{ fmtBaht(sum.indirect) }}</b></div>
         </div>
-        <p class="m-0 text-sm text-muted-color">ซื้อปูนับในเดือนที่รับเข้า — อยากรู้ว่าปูชุดไหนได้กำไรจริง ดูแท็บ "กำไรรายล็อต"</p>
+        <p class="m-0 text-sm text-muted-color">ซื้อปูนับในเดือนที่รับเข้า อยากรู้ว่าปูชุดไหนได้กำไรจริง ดูแท็บ "กำไรรายล็อต"</p>
       </div>
 
       <div v-if="sum.byCat.length" class="card fd-section">
@@ -258,7 +258,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
         <span>ล็อตที่ขายหมดแล้ว {{ finishedLots.length }} ล็อต · กำไรรวม</span>
         <b :class="finishedLots.reduce((s, l) => s + l.profit, 0) < 0 ? 'is-loss' : 'is-gain'">{{ profitText(finishedLots.reduce((s, l) => s + l.profit, 0)) }}</b>
       </div>
-      <p v-if="!lots.length" class="card m-0 text-muted-color">ยังไม่มีล็อตปู — รับปูเข้าที่หน้ากล่องปู</p>
+      <p v-if="!lots.length" class="card m-0 text-muted-color">ยังไม่มีล็อตปู รับปูเข้าที่หน้ากล่องปู</p>
       <div v-for="l in lots" :key="l.lotId" class="card fd-lot">
         <div class="fd-lot-head">
           <div class="min-w-0">
@@ -291,7 +291,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
           <InputNumber v-model="lotCost[l.lotId]" :min="0" :use-grouping="false" inputmode="numeric" prefix="฿" placeholder="ราคาทั้งล็อต" input-class="fd-cost-input" aria-label="ราคาทั้งล็อต" @input="(e) => (lotCost[l.lotId] = inputNum(e.value))" />
           <Button label="ใส่ราคา" size="small" severity="warn" :disabled="lotCost[l.lotId] == null" :loading="savingLot === l.lotId" @click="saveLotCost(l.lotId)" />
         </div>
-        <p v-else-if="!l.finished" class="m-0 text-sm text-muted-color">ยังมีปูเหลือ — ตัวเลขจะดีขึ้นเมื่อขายตัวที่เหลือ</p>
+        <p v-else-if="!l.finished" class="m-0 text-sm text-muted-color">ยังมีปูเหลือ ตัวเลขจะดีขึ้นเมื่อขายตัวที่เหลือ</p>
       </div>
       <p v-if="lots.length" class="m-0 text-sm text-muted-color px-1">ค่าอาหาร + ค่าฟาร์ม แบ่งให้แต่ละล็อตตามจำนวนตัวและจำนวนวันที่ปูอยู่ในฟาร์ม (ปูอยู่นาน/ตัวเยอะ = ใช้อาหารและไฟมากกว่า)</p>
     </template>
@@ -317,7 +317,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
           <h2 class="fd-h">ขายใน{{ month === thisMonth ? 'เดือนนี้' : `เดือน${monthLabel(month)}` }} ({{ monthSales.filter((s) => s.status === 'DONE').length }})</h2>
           <Button label="ขายปู" icon="pi pi-wallet" size="small" severity="success" @click="router.push({ path: '/crabs', query: { action: 'sell' } })" />
         </div>
-        <p v-if="!monthSales.length" class="m-0 text-muted-color">ยังไม่มีการขายเดือนนี้ — ขายได้ที่หน้ากล่องปู ปุ่ม "ขายปู"</p>
+        <p v-if="!monthSales.length" class="m-0 text-muted-color">ยังไม่มีการขายเดือนนี้ ขายได้ที่หน้ากล่องปู ปุ่ม "ขายปู"</p>
         <button v-for="s in monthSales" :key="s.id" type="button" class="fd-sale" :class="{ 'is-cancel': s.status === 'CANCELLED' }" @click="openSale(s.id)">
           <span class="fd-thumbs">
             <img v-for="(p, i) in s.photos.slice(0, 3)" :key="i" :src="p" alt="" />
@@ -354,7 +354,7 @@ const saleDate = (s: SaleRow) => s.soldAt ?? s.cancelledAt ?? s.reservedAt ?? s.
         />
         <p v-if="excelRange === 'month'" class="m-0">{{ monthLabel(month) }}</p>
         <p v-else-if="excelRange === 'year'" class="m-0">ปี {{ Number(month.slice(0, 4)) + 543 }}</p>
-        <DatePicker v-else v-model="excelDates" selection-mode="range" :manual-input="false" date-format="d/m/yy" show-icon placeholder="เลือกวันเริ่ม – วันสุดท้าย" />
+        <DatePicker v-else v-model="excelDates" selection-mode="range" :manual-input="false" date-format="d/m/yy" show-icon placeholder="เลือกวันเริ่ม - วันสุดท้าย" />
         <p class="m-0 text-sm text-muted-color">ในไฟล์มี 3 แผ่น: สรุป · รายการ · กำไรรายล็อต</p>
       </div>
       <template #footer>

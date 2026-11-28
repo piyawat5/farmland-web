@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { CrabBox, EatResult, GridCrab, SystemLayout } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
-import { crabTypeOf, daysInFarm, isCheckDue, pctLabel, rowLetter } from '@/lib/farm'
+import { crabTypeOf, daysInFarm, isCheckDue, pctLabel, rowLetter, rowOfCode } from '@/lib/farm'
 import { fmtWeight } from '@/lib/format'
 import { resultOf } from '@/lib/feed'
 import { holdTag } from '@/lib/sale'
 
 export type FeedMark = { result?: EatResult; food?: string; picked?: boolean }
-/** โหมดขาย (P6): เลือกแล้ว · จาง (ไม่ตรงชิปกรอง / จองในใบอื่นแล้ว) */
-export type SellMark = { picked: boolean; dim: boolean }
+/** โหมดขาย (P6): เลือกแล้ว · จาง (ไม่ตรงชิปกรอง / จองในใบอื่นแล้ว) · label = เลือกบางตัวในกล่อง เช่น "1/2" */
+export type SellMark = { picked: boolean; dim: boolean; label?: string }
 
 // ════════════════════════════════════════════════════════════════════
 //  ผังกล่องปู 1 ด้าน (ข้อ 4.6.1–4.6.2, 4.6.9)
@@ -33,7 +33,8 @@ const props = defineProps<{
   /** โหมดขาย (P6) ต่อกล่อง */
   sellMarks?: Map<number, SellMark>
 }>()
-const emit = defineEmits<{ pick: [CrabBox] }>()
+/** el = ปุ่มกล่องที่แตะ (ใช้วางป๊อปโอเวอร์ชี้กล่องนั้น เช่น เลือกปูทีละตัวตอนขาย) */
+const emit = defineEmits<{ pick: [CrabBox, HTMLElement] }>()
 
 const auth = useAuthStore()
 
@@ -75,12 +76,71 @@ const grid = computed<(Cell | null)[][]>(() =>
   ),
 )
 
+/** ตัวอักษรแถวจากรหัสกล่องจริง (คอนโดหน้า-หลัง: ด้านหลังเป็น E, F, … ไม่ใช่ A อีกรอบ) */
+const rowLabels = computed(() => {
+  const m = new Map<number, string>()
+  for (const b of props.boxes) if (!m.has(b.row)) m.set(b.row, rowOfCode(b.code))
+  return m
+})
+const rowLabel = (r: number) => rowLabels.value.get(r) ?? rowLetter(r)
+
+// ── มือถือ: บอกว่าผังเลื่อนไปทางขวาได้ (เจอจริง: ผู้ใช้ไม่รู้ว่ามีกล่องต่อทางขวา) ──
+// ขอบจางด้านที่ยังมีกล่อง + ปุ่มลูกศรแตะเลื่อนได้ · ข้อความ "ปัดดูกล่องเพิ่ม" ขึ้นจนกว่าจะเคยเลื่อนเอง 1 ครั้ง
+const HINT_KEY = 'farmland.v2.gridScrolled'
+const wrap = ref<HTMLElement | null>(null)
+const moreRight = ref(false)
+const moreLeft = ref(false)
+let seenScroll = false
+try {
+  seenScroll = localStorage.getItem(HINT_KEY) === '1'
+} catch {
+  /* ignore */
+}
+const showHint = ref(!seenScroll)
+function measure() {
+  const el = wrap.value
+  if (!el) return
+  moreRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+  moreLeft.value = el.scrollLeft > 4
+}
+function onScroll() {
+  measure()
+  if (!seenScroll && moreLeft.value) {
+    seenScroll = true
+    showHint.value = false
+    try {
+      localStorage.setItem(HINT_KEY, '1')
+    } catch {
+      /* ignore */
+    }
+  }
+}
+function nudge(dir: 1 | -1) {
+  const el = wrap.value
+  if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: 'smooth' })
+}
+let ro: ResizeObserver | null = null
+onMounted(() => {
+  measure()
+  if (typeof ResizeObserver !== 'undefined' && wrap.value) {
+    ro = new ResizeObserver(measure)
+    ro.observe(wrap.value)
+    if (wrap.value.firstElementChild) ro.observe(wrap.value.firstElementChild)
+  }
+})
+onBeforeUnmount(() => ro?.disconnect())
+watch(
+  () => [props.boxes.length, props.compact],
+  () => nextTick(measure),
+)
+
 const basket = computed(() => props.layout === 'BASKET')
 const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem' : '5.75rem'))
 </script>
 
 <template>
-  <div class="fd-grid-wrap">
+  <div class="fd-grid-outer" :class="{ 'more-right': moreRight, 'more-left': moreLeft }">
+  <div ref="wrap" class="fd-grid-wrap" @scroll.passive="onScroll">
     <div
       class="fd-grid"
       :class="{ 'is-compact': compact, 'is-basket': basket }"
@@ -91,7 +151,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
       <span v-for="c in cols" :key="`h${c}`" class="fd-grid-head">{{ c }}</span>
 
       <template v-for="(row, r) in grid" :key="r">
-        <span class="fd-grid-row">{{ rowLetter(r) }}</span>
+        <span class="fd-grid-row">{{ rowLabel(r) }}</span>
         <template v-for="(cell, c) in row" :key="`${r}:${c}`">
           <span v-if="!cell" />
           <button
@@ -109,7 +169,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
             }"
             :style="cell.first ? { '--type': crabTypeOf(cell.first.type).color } : undefined"
             :aria-label="`กล่อง ${cell.box.code}${cell.first ? ` มีปู ${cell.crabs.length} ตัว` : ' ว่าง'}`"
-            @click="emit('pick', cell.box)"
+            @click="(e: MouseEvent) => emit('pick', cell!.box, e.currentTarget as HTMLElement)"
           >
             <span class="fd-box-code">{{ cell.box.code }}</span>
 
@@ -121,7 +181,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
             <template v-else-if="cell.first">
               <i v-if="cell.due && !feedMarks && !sellMarks" class="pi pi-exclamation-triangle fd-box-due" v-tooltip.top="'ถึงรอบเช็คแล้ว'" />
               <span v-if="cell.first.cableTieColor" class="fd-box-tie" :style="{ background: cell.first.cableTieColor }" />
-              <span class="fd-box-weight">{{ cell.first.lastWeightG != null ? fmtWeight(cell.first.lastWeightG, auth.weightUnit) : '–' }}</span>
+              <span class="fd-box-weight">{{ cell.first.lastWeightG != null ? fmtWeight(cell.first.lastWeightG, auth.weightUnit) : '-' }}</span>
               <span v-if="pctLabel(cell.first.type) && cell.first.lastPct != null" class="fd-box-pct">
                 <span class="fd-box-bar"><i :style="{ width: `${cell.first.lastPct}%` }" /></span>
                 <span>{{ cell.first.lastPct }}%</span>
@@ -129,7 +189,8 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
               <span v-else class="fd-box-kind">{{ crabTypeOf(cell.first.type).label }}</span>
               <span v-if="cell.hold" class="fd-box-hold">{{ cell.hold }}</span>
               <span v-else class="fd-box-days">{{ daysInFarm(cell.first.lot.receivedAt) }} วัน</span>
-              <span v-if="cell.crabs.length > 1" class="fd-box-count">{{ cell.crabs.length }} ตัว</span>
+              <span v-if="sellMarks?.get(cell.box.id)?.label" class="fd-box-count is-sell">เลือก {{ sellMarks.get(cell.box.id)!.label }}</span>
+              <span v-else-if="cell.crabs.length > 1" class="fd-box-count">{{ cell.crabs.length }} ตัว</span>
               <template v-if="feedMarks?.get(cell.box.id)">
                 <span v-if="feedMarks.get(cell.box.id)!.result && feedMarks.get(cell.box.id)!.result !== 'ATE'" class="fd-box-eat">
                   {{ resultOf(feedMarks.get(cell.box.id)!.result!).label }}
@@ -146,12 +207,105 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
       </template>
     </div>
   </div>
+    <!-- ตัวช่วยเลื่อน (เฉพาะตอนผังกว้างกว่าจอ) -->
+    <button v-if="moreLeft" type="button" class="fd-scroll-btn is-left" aria-label="เลื่อนผังไปทางซ้าย" @click="nudge(-1)"><i class="pi pi-chevron-left" /></button>
+    <button v-if="moreRight" type="button" class="fd-scroll-btn is-right" aria-label="เลื่อนผังไปทางขวา" @click="nudge(1)"><i class="pi pi-chevron-right" /></button>
+    <div v-if="moreRight && showHint && !compact" class="fd-scroll-hint" aria-hidden="true">ปัดซ้ายดูกล่องเพิ่ม <i class="pi pi-arrow-right" /></div>
+  </div>
 </template>
 
 <style scoped lang="scss">
+.fd-grid-outer {
+  position: relative;
+
+  // ขอบจาง = ยังมีกล่องต่อด้านนั้น
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0.25rem;
+    width: 2.25rem;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 2;
+  }
+  &::before {
+    left: 0;
+    background: linear-gradient(to right, var(--surface-card), transparent);
+  }
+  &::after {
+    right: 0;
+    background: linear-gradient(to left, var(--surface-card), transparent);
+  }
+  &.more-left::before,
+  &.more-right::after {
+    opacity: 1;
+  }
+}
+
 .fd-grid-wrap {
   overflow-x: auto;
   padding-bottom: 0.25rem;
+}
+
+.fd-scroll-btn {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: -1.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+
+  &.is-right {
+    right: 0.15rem;
+    animation: fd-nudge 1.2s ease-in-out 3;
+  }
+  &.is-left {
+    left: 0.15rem;
+    background: var(--surface-card);
+    color: var(--text-color);
+  }
+}
+@keyframes fd-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fd-scroll-btn.is-right {
+    animation: none;
+  }
+}
+:global(.fd-still .fd-scroll-btn.is-right) {
+  animation: none;
+}
+
+.fd-scroll-hint {
+  position: absolute;
+  right: 3rem;
+  top: 50%;
+  z-index: 3;
+  transform: translateY(-50%);
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #1f1300;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .fd-grid {
@@ -170,6 +324,14 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   font-size: 0.85rem;
   font-weight: 600;
 }
+// ตัวอักษรแถวติดซ้ายตอนเลื่อนผัง (รู้ตลอดว่าอยู่แถวไหน)
+.fd-grid-row {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  background: var(--surface-card);
+}
 
 .fd-box {
   position: relative;
@@ -181,8 +343,9 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   min-height: 5.75rem;
   padding: 1.35rem 0.5rem 0.45rem 0.65rem;
   border-radius: 0.8rem;
-  border: 1px solid var(--surface-border);
-  border-left: 5px solid var(--type, var(--surface-border));
+  // เส้นขอบเข้ม 2px (เดิม 1px สีธีมจางจนมองไม่เห็นบนพื้นขาว · ผู้ใช้ 2026-11-22: "ใครตาไม่ดีนี่จบเลย")
+  border: 2px solid var(--fd-line);
+  border-left: 6px solid var(--type, var(--fd-line));
   background: var(--surface-card);
   color: var(--text-color);
   font: inherit;
@@ -195,7 +358,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
 
   &.is-empty {
     border-style: dashed;
-    border-left-width: 1px;
+    border-left-width: 2px;
     align-items: center;
     justify-content: center;
     background: transparent;
@@ -240,7 +403,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   border-radius: 999px;
   border-left-width: 1px;
   border-width: 3px;
-  border-color: var(--type, var(--surface-border));
+  border-color: var(--type, var(--fd-line));
   align-items: center;
   text-align: center;
   padding: 1.2rem 0.4rem 0.6rem;
@@ -248,8 +411,8 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   min-height: 0;
 
   &.is-empty {
-    border-width: 1px;
-    border-color: var(--surface-border);
+    border-width: 2px;
+    border-color: var(--fd-line);
   }
 }
 
@@ -258,7 +421,7 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   padding: 0.3rem;
   align-items: center;
   justify-content: center;
-  border-left-width: 1px;
+  border-left-width: 2px;
 }
 
 .fd-box-code {
@@ -349,11 +512,16 @@ const tileMin = computed(() => (props.compact ? '3rem' : basket.value ? '5.25rem
   padding: 0 0.3rem;
   border-radius: 999px;
   background: var(--surface-hover);
+
+  &.is-sell {
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+    font-weight: 600;
+  }
 }
 
 .fd-box-plus {
-  color: var(--text-color-secondary);
-  opacity: 0.5;
+  color: var(--fd-line);
 }
 
 .fd-box-mark {

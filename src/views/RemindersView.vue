@@ -7,7 +7,7 @@ import type { ReminderRule, ReminderTask, UpcomingItem } from '@/api/types'
 import TaskCard from '@/components/reminders/TaskCard.vue'
 import RuleSheet from '@/components/reminders/RuleSheet.vue'
 import ReminderCalendar from '@/components/reminders/ReminderCalendar.vue'
-import { fmtDayWithRel, fmtTime } from '@/lib/date'
+import { dayOffset, fmtDayLong, fmtTime } from '@/lib/date'
 import { PRIORITIES, priorityOf, scheduleLine } from '@/lib/reminders'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
@@ -172,7 +172,7 @@ const emailLine = computed(() => {
 
           <div v-else-if="farm.loaded && !farm.systems.length" class="fd-empty">
             <span class="text-5xl" aria-hidden="true">🦀</span>
-            <p class="text-lg m-0">ยังไม่มีระบบปู — สร้างระบบปูก่อน แล้วระบบจะตั้งแจ้งเตือนพื้นฐานให้ 6 เรื่อง</p>
+            <p class="text-lg m-0">ยังไม่มีระบบปู สร้างระบบปูก่อน แล้วระบบจะตั้งแจ้งเตือนพื้นฐานให้ 6 เรื่อง</p>
             <Button label="สร้างระบบปู" icon="pi pi-plus" @click="farm.openSystemDialog()" />
           </div>
 
@@ -190,11 +190,20 @@ const emailLine = computed(() => {
             <section v-if="reminders.upcoming.length" class="flex flex-col gap-2">
               <h2 class="fd-group text-muted-color">เร็วๆ นี้</h2>
               <div v-for="u in reminders.upcoming" :key="u.ruleId" class="fd-upcoming">
+                <!-- "อีกกี่วัน" เป็นป้ายใหญ่ด้านซ้าย กวาดตาแล้วเห็นทันที (เดิมเป็นวงเล็บตัวเล็กท้ายวันที่) -->
+                <span class="fd-when" :class="{ 'is-soon': dayOffset(u.dueAt) === 1 }">
+                  <b v-if="dayOffset(u.dueAt) === 1" class="is-word">พรุ่งนี้</b>
+                  <template v-else>
+                    <small>อีก</small>
+                    <b>{{ dayOffset(u.dueAt) }}</b>
+                    <small>วัน</small>
+                  </template>
+                </span>
                 <span class="text-2xl" aria-hidden="true">{{ u.icon }}</span>
                 <div class="flex-1 min-w-0">
                   <div class="font-semibold">{{ u.title }}</div>
                   <div class="text-sm text-muted-color">
-                    {{ fmtDayWithRel(u.dueAt) }} · {{ fmtTime(u.dueAt) }}<template v-if="showSystem"> · {{ u.systemName }}</template>
+                    {{ fmtDayLong(u.dueAt) }} · {{ fmtTime(u.dueAt) }}<template v-if="showSystem"> · {{ u.systemName }}</template>
                   </div>
                 </div>
                 <Button label="ทำแล้ว" icon="pi pi-check" size="small" severity="secondary" outlined :loading="upcomingBusy === u.ruleId" @click="doEarly(u)" />
@@ -307,6 +316,37 @@ const emailLine = computed(() => {
   text-align: center;
   border-radius: 1rem;
   background: var(--surface-card);
+}
+
+.fd-when {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.6rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.7rem;
+  line-height: 1.1;
+  background: color-mix(in srgb, var(--p-primary-500) 16%, transparent);
+  color: var(--p-primary-color);
+
+  b {
+    font-size: 1.45rem;
+    &.is-word {
+      font-size: 1rem;
+    }
+  }
+  small {
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  &.is-soon {
+    background: rgba(245, 158, 11, 0.2);
+    color: #b45309;
+  }
+}
+:global(.app-dark .fd-when.is-soon) {
+  color: #fcd34d;
 }
 
 .fd-upcoming {

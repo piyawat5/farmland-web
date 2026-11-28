@@ -1,25 +1,30 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AttentionMark from '@/components/AttentionMark.vue'
+import { useRouter } from 'vue-router'
 import { useAttentionStore } from '@/stores/attention'
+import { useFarmStore } from '@/stores/farm'
 import HomeCard from './HomeCard.vue'
 
 // รายการ "เริ่มต้นใช้งาน" (ข้อ 4) — หายเองเมื่อทำครบทุกขั้น · ปุ่ม "ทำเลย" โชว์เฉพาะขั้นถัดไป (ไม่ให้ตาลาย)
 const attention = useAttentionStore()
+const farm = useFarmStore()
+const router = useRouter()
 
 type Step = { key: string; label: string; done: boolean; to?: string; target?: string }
 // เช็คด้วย key ของป้าย ⚠ (ไม่ใช่ target) — ป้ายคนละเรื่องชี้ปุ่มเดียวกันได้ เช่น "อาหารใกล้หมด" กับ "ยังไม่ใส่จำนวนอาหาร" ชี้ปุ่มสต็อกทั้งคู่
 // (เคยพลาด: อาหารใกล้หมดแล้วขั้น "ใส่จำนวนอาหารที่มี" กลับเป็นยังไม่ทำ)
 const has = (key: string) => attention.items.some((i) => i.key === key)
-// ลำดับตามแผน v2: ระบบปู → ค่าน้ำ → แผนให้อาหาร → สต็อกอาหาร → ล็อตแรก → อีเมล
+// ลำดับตามแผน v2: ระบบปู → เกณฑ์ค่าน้ำ → วัดค่าน้ำครั้งแรก → แผนให้อาหาร → สต็อกอาหาร → ล็อตแรก → อีเมล
 const steps = computed<Step[]>(() => {
   const noSystem = has('system_missing')
   return [
     { key: 'account', label: 'สมัครและเปิดใช้งาน', done: true },
     { key: 'system', label: 'สร้างระบบปู', done: !noSystem, to: '/crabs?action=system', target: 'crabs-add-system' },
     { key: 'water', label: 'ตั้งเกณฑ์ค่าน้ำ', done: !noSystem && !has('water_targets_missing'), to: '/water?action=targets', target: 'water-targets' },
+    { key: 'water-test', label: 'วัดค่าน้ำครั้งแรก', done: !noSystem && !has('water_targets_missing') && !has('water_first_test'), to: '/water?action=record', target: 'water-record' },
     { key: 'feed', label: 'ตั้งแผนให้อาหาร', done: !noSystem && !has('feeding_plan_missing'), to: '/feed?action=plan', target: 'feed-plan' },
-    { key: 'stock', label: 'ใส่จำนวนอาหารที่มี', done: !noSystem && !has('feed_stock_missing'), to: '/feed', target: 'feed-stock' },
+    { key: 'stock', label: 'ใส่จำนวนอาหารที่มี', done: !noSystem && !has('feed_stock_missing'), to: '/feed', target: 'feed-stock-set' },
     { key: 'lot', label: 'รับปูล็อตแรก', done: !noSystem && !has('first_lot_missing'), to: '/crabs?action=intake', target: 'crabs-intake' },
     { key: 'email', label: 'ใส่อีเมลรับแจ้งเตือน', done: !has('notify_email_missing'), to: '/profile', target: 'profile-notify-email' },
   ]
@@ -27,6 +32,13 @@ const steps = computed<Step[]>(() => {
 const nextStep = computed(() => steps.value.find((s) => !s.done && (s.key === 'system' || s.key === 'email' || !has('system_missing'))))
 const doneCount = computed(() => steps.value.filter((s) => s.done).length)
 const progress = computed(() => Math.round((doneCount.value / steps.value.length) * 100))
+
+/** ขั้นที่ค้างอยู่ระบบอื่น (มีหลายระบบ) → สลับไประบบนั้นก่อนพาไป ไม่งั้นไปเจอหน้าของระบบที่ทำแล้ว */
+function go(s: Step) {
+  const it = attention.items.find((i) => i.target === s.target)
+  if (it?.systemIds?.length && farm.current && !it.systemIds.includes(farm.current.id)) farm.select(it.systemIds[0], false)
+  void router.push(s.to!)
+}
 </script>
 
 <template>
@@ -42,8 +54,8 @@ const progress = computed(() => Math.round((doneCount.value / steps.value.length
           <template v-else>{{ i + 1 }}</template>
         </span>
         <span class="flex-1 text-lg">{{ s.label }}</span>
-        <AttentionMark v-if="nextStep?.key === s.key && s.target" :k="s.target">
-          <Button label="ทำเลย" icon="pi pi-arrow-right" icon-pos="right" @click="$router.push(s.to!)" />
+        <AttentionMark v-if="nextStep?.key === s.key && s.target" :k="s.target" any-system>
+          <Button label="ทำเลย" icon="pi pi-arrow-right" icon-pos="right" @click="go(s)" />
         </AttentionMark>
       </li>
     </ol>

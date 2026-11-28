@@ -118,7 +118,7 @@ function remove() {
   if (!i) return
   confirm.require({
     header: 'ลบไอเดียนี้?',
-    message: `"${i.title}" — ลบแล้วกู้คืนไม่ได้ (❤ ${i.likeCount} หายด้วย)`,
+    message: `"${i.title}" ลบแล้วกู้คืนไม่ได้ (❤ ${i.likeCount} หายด้วย)`,
     acceptLabel: 'ลบ',
     rejectLabel: 'ยังก่อน',
     acceptProps: { severity: 'danger' },
@@ -140,7 +140,7 @@ function remove() {
   <div class="flex flex-col gap-4">
     <div class="card mb-0">
       <h1 class="page-title mb-1">ไอเดีย</h1>
-      <p class="page-sub mb-4">ตั้งสถานะ + ตอบ — ผู้ใช้ทุกคนเห็นคำตอบใต้ไอเดีย</p>
+      <p class="page-sub mb-4">ตั้งสถานะ + ตอบ ผู้ใช้ทุกคนเห็นคำตอบใต้ไอเดีย</p>
 
       <label class="flex flex-col gap-2">
         <span class="font-medium">🚧 แถบ "ตอนนี้กำลังพัฒนา" <span class="text-muted-color font-normal">(ว่าง = ซ่อน)</span></span>

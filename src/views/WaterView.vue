@@ -158,7 +158,10 @@ const chipsOf = (t: WaterTestRow) => {
           <h1 class="page-title">น้ำ</h1>
           <p class="page-sub">วัดแล้วบันทึก ระบบบอกทันทีว่าต้องใส่อะไรเท่าไร</p>
         </div>
-        <Button v-if="farm.current && state" label="บันทึกค่าน้ำ" icon="pi pi-plus" size="large" data-tour="water-record" @click="recordOpen = true" />
+        <!-- ⚠ ตั้งเกณฑ์แล้วแต่ยังไม่เคยวัด (water_first_test) → ชี้ปุ่มนี้ต่อจาก "ตั้งเกณฑ์" -->
+        <AttentionMark v-if="farm.current && state" k="water-record" align="end">
+          <Button label="บันทึกค่าน้ำ" icon="pi pi-plus" size="large" data-tour="water-record" @click="recordOpen = true" />
+        </AttentionMark>
       </div>
       <span v-if="farm.systems.length > 1 && farm.current" class="text-sm text-muted-color">{{ farm.current.name }}</span>
     </div>
@@ -192,7 +195,9 @@ const chipsOf = (t: WaterTestRow) => {
         </div>
         <div v-if="!state.lastTest" class="fd-empty">
           <p class="m-0 text-lg">ยังไม่เคยวัดค่าน้ำ</p>
-          <Button label="บันทึกค่าน้ำครั้งแรก" icon="pi pi-plus" @click="recordOpen = true" />
+          <AttentionMark k="water-record" bubble>
+            <Button label="บันทึกค่าน้ำครั้งแรก" icon="pi pi-plus" @click="recordOpen = true" />
+          </AttentionMark>
         </div>
         <div v-else-if="!state.advice.length" class="fd-ok">
           <span class="fd-ok-icon">✓</span>

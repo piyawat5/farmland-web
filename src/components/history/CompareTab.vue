@@ -107,7 +107,7 @@ function view(c: CrabCompare, index: number) {
     <div v-if="loading && !list.length" class="flex justify-center py-10"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
     <Message v-else-if="error" severity="error">{{ error }}</Message>
     <div v-else-if="!filtered.length" class="card text-center text-muted-color">
-      ยังไม่มีปูที่เช็คแล้ว 2 ครั้ง — กด "📷 เช็ควันนี้" ที่ป๊อปอัปปูตามรอบ แล้วจะเทียบให้ดูที่นี่
+      ยังไม่มีปูที่เช็คแล้ว 2 ครั้ง กด "📷 เช็ควันนี้" ที่ป๊อปอัปปูตามรอบ แล้วจะเทียบให้ดูที่นี่
     </div>
 
     <div v-else class="fd-cmp-grid">

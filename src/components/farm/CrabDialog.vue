@@ -21,7 +21,8 @@ import CheckFields from './CheckFields.vue'
 // ════════════════════════════════════════════════════════════════════
 
 const crabId = defineModel<number | null>('crabId', { required: true })
-const emit = defineEmits<{ changed: []; openLots: [lotId: number]; openSale: [saleId: number] }>()
+/** openLots edit = เปิดฟอร์มแก้ไขล็อตนั้นเลย */
+const emit = defineEmits<{ changed: []; openLots: [lotId: number, edit?: boolean]; openSale: [saleId: number] }>()
 
 const auth = useAuthStore()
 const farm = useFarmStore()
@@ -225,7 +226,7 @@ function removeCrab() {
   const c = crab.value!
   confirm.require({
     header: `ลบ ${c.name}?`,
-    message: 'ใช้เมื่อบันทึกผิด (ไม่ใช่ปูตาย) — ต้นทุนล็อตจะแบ่งให้ตัวอื่นใหม่',
+    message: 'ใช้เมื่อบันทึกผิด (ไม่ใช่ปูตาย) ต้นทุนล็อตจะแบ่งให้ตัวอื่นใหม่',
     acceptLabel: 'ลบ',
     rejectLabel: 'ไม่',
     acceptProps: { severity: 'danger' },
@@ -275,12 +276,12 @@ function removeCrab() {
         <div class="flex flex-col gap-2 min-w-0">
           <div>
             <div class="text-sm text-muted-color">น้ำหนัก</div>
-            <div class="fd-big">{{ crab.lastWeightG != null ? fmtWeight(crab.lastWeightG, auth.weightUnit) : '–' }}</div>
+            <div class="fd-big">{{ crab.lastWeightG != null ? fmtWeight(crab.lastWeightG, auth.weightUnit) : '-' }}</div>
           </div>
           <div v-if="label">
             <div class="text-sm text-muted-color">% {{ label }}</div>
             <div class="flex items-center gap-2">
-              <span class="fd-big">{{ crab.lastPct != null ? `${crab.lastPct}%` : '–' }}</span>
+              <span class="fd-big">{{ crab.lastPct != null ? `${crab.lastPct}%` : '-' }}</span>
               <span v-if="crab.lastPct != null" class="fd-bar" :style="{ '--type': crabTypeOf(crab.type).color }"><i :style="{ width: `${crab.lastPct}%` }" /></span>
             </div>
           </div>
@@ -314,8 +315,11 @@ function removeCrab() {
 
       <!-- ล็อต / ต้นทุน -->
       <div class="fd-lot">
-        <div>
-          <span class="text-muted-color">ล็อต</span> {{ fmtDayLong(crab.lot.receivedAt) }}<template v-if="crab.lot.seller"> · {{ crab.lot.seller.name }}</template>
+        <div class="flex flex-wrap items-center gap-x-2">
+          <span class="flex-1 min-w-0">
+            <span class="text-muted-color">รับเข้า (ล็อต)</span> {{ fmtDayLong(crab.lot.receivedAt) }}<template v-if="crab.lot.seller"> · {{ crab.lot.seller.name }}</template>
+          </span>
+          <Button label="แก้ไขล็อต" icon="pi pi-pencil" size="small" text @click="emit('openLots', crab.lot.id, true)" />
         </div>
         <div v-if="crab.lot.totalCost != null" class="text-muted-color">ต้นทุนตัวนี้ {{ fmtBaht(crab.allocatedCost) }}</div>
         <div v-else class="flex flex-wrap items-center gap-2 text-amber-600 font-medium">
@@ -331,6 +335,13 @@ function removeCrab() {
         <div v-for="c in crab.checks" :key="c.id" class="fd-hist" :class="{ 'is-editing': mode === 'editCheck' && editingCheckId === c.id }">
           <template v-if="mode === 'editCheck' && editingCheckId === c.id">
             <div class="font-semibold mb-3">แก้รอบนี้</div>
+            <!-- ผู้ใช้ 2026-11-22: จะแก้วันรับปู แต่มาแก้วันเช็คตรงนี้แทน (แก้แค่ตัวเดียว + "เลี้ยงมากี่วัน" ไม่เปลี่ยน) -->
+            <Message severity="info" size="small" class="mb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="flex-1 min-w-0">วันที่ตรงนี้ = วันที่เช็คปูตัวนี้ตัวเดียว · จะเปลี่ยนวันรับปูทั้งล็อต (ใช้นับวันเลี้ยง) ไปที่</span>
+                <Button label="แก้ไขล็อต" icon="pi pi-pencil" size="small" severity="info" outlined @click="emit('openLots', crab.lot.id, true)" />
+              </div>
+            </Message>
             <CheckFields v-model="draft" v-model:busy="busy" :crab-type="crab.type" :crab-id="crab.id" date-mode="pick" :viewer-title="who" />
             <Message v-if="problem" severity="warn" size="small" class="mt-3">{{ problem }}</Message>
             <div class="flex flex-wrap gap-2 mt-4">

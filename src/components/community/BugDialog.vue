@@ -80,7 +80,7 @@ async function send() {
     </template>
     <div v-if="loading || !bug" class="flex justify-center py-6"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
     <div v-else class="flex flex-col gap-4">
-      <Message v-if="bug.status === 'NEED_INFO'" severity="warn" icon="pi pi-question-circle">ทีมงานขอข้อมูลเพิ่ม — ตอบด้านล่างได้เลย</Message>
+      <Message v-if="bug.status === 'NEED_INFO'" severity="warn" icon="pi pi-question-circle">ทีมงานขอข้อมูลเพิ่ม ตอบด้านล่างได้เลย</Message>
       <BugThread :bug="bug" side="user" />
 
       <div class="fd-reply">

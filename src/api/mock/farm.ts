@@ -17,7 +17,8 @@ import type {
   SaleStatus,
   SystemLayout,
 } from '../types'
-import { boxCode, boxLabel, splitByWeight } from '@/lib/farm'
+import { boxLabel, sideBoxCode, splitByWeight } from '@/lib/farm'
+import { ymd } from '@/lib/schedule'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo: ฟาร์มตัวอย่างในหน่วยความจำ — กติกาเดียวกับ backend (services/farm/*)
@@ -87,7 +88,7 @@ function assertNotHeld(c: MCrab, what: string) {
   const s = c.saleId ? saleOf(c.saleId) : null
   if (!s) return
   const kind = s.status === 'DONE' ? 'ขายไปแล้วในใบที่' : 'จองไว้ในใบที่'
-  throw new ApiError(`ปูตัวนี้${kind} ${s.no} — ${what}ไม่ได้ เอาออกจากใบก่อน`, 400)
+  throw new ApiError(`ปูตัวนี้${kind} ${s.no} ${what}ไม่ได้ เอาออกจากใบก่อน`, 400)
 }
 
 /** ราคาที่ขายได้ของปู (ใบที่ขายแล้ว) — mock/sales.ts ตั้งค่านี้ · ใช้ในหน้าประวัติปู (P7) */
@@ -117,10 +118,17 @@ function createBoxes(systemId: number, layout: SystemLayout, rows: number, cols:
       for (let col = 0; col < cols; col++) {
         const old = db.boxes.find((b) => b.systemId === systemId && b.side === side && b.row === row && b.col === col)
         if (old) old.active = true
-        else db.boxes.push({ id: next('box'), systemId, side, row, col, code: boxCode(row, col), active: true })
+        else db.boxes.push({ id: next('box'), systemId, side, row, col, code: sideBoxCode(side, rows, row, col), active: true })
       }
     }
   }
+  // เหมือน backend: เปลี่ยนจำนวนชั้น → รหัสด้านหลังเลื่อนตาม (หน้า A-D หลัง E-H)
+  for (const b of db.boxes) if (b.systemId === systemId && b.side === 'BACK') b.code = sideBoxCode('BACK', rows, b.row, b.col)
+}
+
+/** เหมือน backend: ชื่อระบบซ้ำไม่ได้ */
+function assertNameFree(name: string, exceptId?: number) {
+  if (db.systems.some((s) => s.name === name && s.id !== exceptId)) throw new ApiError(`มีระบบชื่อ "${name}" แล้ว ตั้งชื่ออื่น`, 400)
 }
 
 // ── ข้อมูลตั้งต้น ──
@@ -163,9 +171,14 @@ function seed() {
       createdAt: lot.receivedAt,
     }
     db.crabs.push(crab)
-    const intakeDays = -(new Date(lot.receivedAt).getTime() - Date.now()) / 86_400_000
+    // นับเป็นวันตามปฏิทิน (เดิมปัดจากชั่วโมง → เปิดเดโมหลัง 3 ทุ่ม รอบรับเข้าตกไปวันก่อนรับล็อต 1 วัน)
+    const r0 = new Date(lot.receivedAt)
+    r0.setHours(0, 0, 0, 0)
+    const t0 = new Date()
+    t0.setHours(0, 0, 0, 0)
+    const intakeDays = Math.round((t0.getTime() - r0.getTime()) / 86_400_000)
     weights.forEach((w, i) => {
-      const day = Math.round(intakeDays) - gaps[i]
+      const day = intakeDays - gaps[i]
       const pct = pcts[i]
       db.checks.push({
         id: next('check'),
@@ -242,6 +255,24 @@ function checksOf(crabId: number) {
     .filter((c) => c.crabId === crabId)
     .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt) || b.id - a.id)
 }
+/**
+ * เปลี่ยนวันรับล็อต → เลื่อน "รอบรับเข้า" ตาม (เหมือน backend lot.service shiftIntakeChecks)
+ * รอบเช็คแรกของปูแต่ละตัวที่อยู่วันเดียวกับวันรับเดิม · คงเวลาเดิม · ไม่เลยตอนนี้ · ข้ามรอบถัดไป = ไม่เลื่อน
+ */
+function shiftIntakeChecks(lotId: number, oldAt: string, newAt: string) {
+  const oldDay = ymd(new Date(oldAt))
+  const n = new Date(newAt)
+  for (const c of db.crabs.filter((x) => x.lotId === lotId && !x.deleted)) {
+    const [first, second] = checksOf(c.id).reverse()
+    if (!first || ymd(new Date(first.checkedAt)) !== oldDay) continue
+    const at = new Date(first.checkedAt)
+    at.setFullYear(n.getFullYear(), n.getMonth(), n.getDate())
+    if (at.getTime() > Date.now()) at.setTime(Date.now())
+    if (second && at.toISOString() > second.checkedAt) continue
+    first.checkedAt = at.toISOString()
+  }
+}
+
 export function lastOf(crabId: number) {
   const cs = checksOf(crabId)
   return {
@@ -340,7 +371,7 @@ export function farmAttention(): AttentionItem[] {
   if (!db.systems.length) {
     items.push({ key: 'system_missing', level: 'setup', menu: 'crabs', target: 'crabs-add-system', title: 'ยังไม่ได้สร้างระบบปู', cta: 'สร้างระบบปู' })
   } else if (!crabs.length) {
-    items.push({ key: 'first_lot_missing', level: 'setup', menu: 'crabs', target: 'crabs-intake', title: 'ยังไม่มีปูในระบบ — รับปูล็อตแรกเข้ามาเลย', cta: 'รับปูเข้า' })
+    items.push({ key: 'first_lot_missing', level: 'setup', menu: 'crabs', target: 'crabs-intake', title: 'ยังไม่มีปูในระบบ รับปูล็อตแรกเข้ามาเลย', cta: 'รับปูเข้า' })
   }
   const noCost = db.lots.filter((l) => l.totalCost == null && crabs.some((c) => c.lotId === l.id)).length
   if (noCost) {
@@ -359,6 +390,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
     },
     create: async (input) => {
       await wait()
+      assertNameFree(input.name.trim())
       const s: MSystem = { id: next('system'), name: input.name.trim(), layout: input.layout, rows: input.rows, cols: input.cols, sortOrder: db.systems.length + 1 }
       db.systems.push(s)
       createBoxes(s.id, s.layout, s.rows, s.cols)
@@ -367,11 +399,12 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
     update: async (id, input) => {
       await wait()
       const s = findSystem(id)
+      if (input.name?.trim()) assertNameFree(input.name.trim(), id)
       const rows = input.rows ?? s.rows
       const cols = input.cols ?? s.cols
       const leaving = db.boxes.filter((b) => b.systemId === id && b.active && (b.row >= rows || b.col >= cols))
       const busy = leaving.filter((b) => db.crabs.some((c) => c.boxId === b.id && c.status === 'ALIVE' && !c.deleted))
-      if (busy.length) throw new ApiError(`ย่อผังไม่ได้ — กล่อง ${[...new Set(busy.map((b) => b.code))].join(', ')} ยังมีปูอยู่ ย้ายปูออกก่อน`, 400)
+      if (busy.length) throw new ApiError(`ย่อผังไม่ได้ กล่อง ${[...new Set(busy.map((b) => b.code))].join(', ')} ยังมีปูอยู่ ย้ายปูออกก่อน`, 400)
       leaving.forEach((b) => (b.active = false))
       createBoxes(id, s.layout, rows, cols)
       Object.assign(s, { name: input.name?.trim() || s.name, rows, cols })
@@ -454,7 +487,9 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
       await wait()
       const l = db.lots.find((x) => x.id === id)
       if (!l) throw new ApiError('ไม่พบล็อตนี้', 404)
+      if (input.receivedAt && ymd(new Date(input.receivedAt)) > ymd(new Date())) throw new ApiError('วันที่รับปูต้องไม่เกินวันนี้', 400)
       if (input.sellerId !== undefined) l.sellerId = input.sellerId
+      if (input.receivedAt && ymd(new Date(input.receivedAt)) !== ymd(new Date(l.receivedAt))) shiftIntakeChecks(l.id, l.receivedAt, input.receivedAt)
       if (input.receivedAt) l.receivedAt = input.receivedAt
       if (input.note !== undefined) l.note = input.note
       if (input.totalCost !== undefined && input.totalCost !== l.totalCost) {
@@ -675,7 +710,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
         usable: true,
         pct,
         confidence: 'medium',
-        reason: 'ตัวอย่างในเดโม — ระบบจริงให้ AI ดูรูปส่องไข่จริง',
+        reason: 'ตัวอย่างในเดโม ระบบจริงให้ AI ดูรูปส่องไข่จริง',
         referenceCount: 12,
         previousPct: prev,
         model: 'demo',

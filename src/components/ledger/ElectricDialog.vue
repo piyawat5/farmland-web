@@ -83,7 +83,7 @@ async function save() {
   <Dialog v-model:visible="visible" modal header="⚡ ตัวช่วยคิดค่าไฟ" :style="{ width: '36rem' }" :breakpoints="{ '640px': '100vw' }">
     <div v-if="loading" class="flex justify-center py-8"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
     <div v-else class="flex flex-col gap-4">
-      <p class="m-0 text-muted-color">แตะอุปกรณ์ที่ฟาร์มใช้ (แตะซ้ำ = เพิ่มจำนวน) — มีวัตต์เฉลี่ยใส่ไว้ให้ รู้ค่าจริงก็แก้ได้ (ดูที่ป้ายข้างเครื่อง)</p>
+      <p class="m-0 text-muted-color">แตะอุปกรณ์ที่ฟาร์มใช้ (แตะซ้ำ = เพิ่มจำนวน) มีวัตต์เฉลี่ยใส่ไว้ให้ รู้ค่าจริงก็แก้ได้ (ดูที่ป้ายข้างเครื่อง)</p>
       <div class="fd-presets">
         <button v-for="p in DEVICE_PRESETS" :key="p.key" type="button" class="fd-preset" @click="addPreset(p.key)">
           <span aria-hidden="true">{{ p.icon }}</span> {{ p.name }}
@@ -119,7 +119,7 @@ async function save() {
       <div class="fd-result">
         <div class="text-muted-color">ประมาณเดือนละ {{ units.toLocaleString('th-TH', { maximumFractionDigits: 0 }) }} หน่วย</div>
         <div class="fd-result-num">≈ {{ fmtBaht(monthly) }} <span>/ เดือน</span></div>
-        <div class="text-sm text-muted-color">ค่าประมาณ (คิดเดือนละ 30 วัน) — ได้บิลจริงแล้วแตะรายการค่าไฟเดือนนั้นเพื่อแก้ยอดได้</div>
+        <div class="text-sm text-muted-color">ค่าประมาณ (คิดเดือนละ 30 วัน) ได้บิลจริงแล้วแตะรายการค่าไฟเดือนนั้นเพื่อแก้ยอดได้</div>
       </div>
 
       <label class="flex items-center gap-3">

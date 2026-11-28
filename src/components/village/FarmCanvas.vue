@@ -505,7 +505,7 @@ defineExpose({ x: walk.x, y: walk.y, facing: walk.facing, recenter })
           type="button"
           class="farm-podium"
           :style="posStyle(world.podium.x, world.podium.y + 1, 3)"
-          title="สมุดฟาร์ม — ค่าน้ำ"
+          title="สมุดฟาร์ม ค่าน้ำ"
           aria-label="สมุดฟาร์ม"
           @pointerdown.stop
           @click.stop="emit('openBook')"

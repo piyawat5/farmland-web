@@ -231,7 +231,7 @@ const providerLabel: Record<string, string> = { GOOGLE: 'Google', LINE: 'LINE', 
 
     <div class="card fd-section">
       <h2 class="fd-h"><i class="pi pi-sliders-h" /> หน่วยน้ำหนัก</h2>
-      <p class="text-muted-color mt-0">ใช้ทั้งระบบ — เปลี่ยนเมื่อไรก็ได้ ตัวเลขที่บันทึกไว้ไม่เปลี่ยน</p>
+      <p class="text-muted-color mt-0">ใช้ทั้งระบบ เปลี่ยนเมื่อไรก็ได้ ตัวเลขที่บันทึกไว้ไม่เปลี่ยน</p>
       <SelectButton v-model="unit" :options="WEIGHT_UNITS" option-label="label" option-value="value" :allow-empty="false" />
     </div>
 

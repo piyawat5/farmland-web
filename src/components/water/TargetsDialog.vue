@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { WaterState } from '@/api/types'
+import ComboSelect from '@/components/ComboSelect.vue'
 import WaterBottle from './WaterBottle.vue'
 import { PARAM_UNITS, TARGET_HINT } from '@/lib/water'
 
@@ -62,21 +63,21 @@ async function save() {
         <div v-if="r.active" class="fd-trow-fields">
           <label class="fd-tfield">
             <span>ต่ำสุด</span>
-            <InputNumber v-model="r.min" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && TARGET_HINT[r.key]?.min) || '–'" input-class="w-full" />
+            <InputNumber v-model="r.min" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && TARGET_HINT[r.key]?.min) || '-'" input-class="w-full" />
           </label>
-          <span class="fd-tdash">–</span>
+          <span class="fd-tdash">-</span>
           <label class="fd-tfield">
             <span>สูงสุด</span>
-            <InputNumber v-model="r.max" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && TARGET_HINT[r.key]?.max) || '–'" input-class="w-full" />
+            <InputNumber v-model="r.max" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && TARGET_HINT[r.key]?.max) || '-'" input-class="w-full" />
           </label>
           <label class="fd-tfield fd-tunit">
             <span>หน่วย</span>
-            <Select v-model="r.unit" :options="PARAM_UNITS" editable placeholder="หน่วย" class="w-full" />
+            <ComboSelect v-model="r.unit" :options="PARAM_UNITS" placeholder="หน่วย" class="w-full" />
           </label>
         </div>
         <small v-if="bad(r)" class="text-red-500">ต่ำสุดต้องไม่มากกว่าสูงสุด</small>
       </div>
-      <p v-if="missing" class="m-0 text-sm text-amber-600"><i class="pi pi-info-circle" /> ยังเว้นว่าง {{ missing }} ค่า — บันทึกไว้ก่อนได้ เติมทีหลังก็ได้</p>
+      <p v-if="missing" class="m-0 text-sm text-amber-600"><i class="pi pi-info-circle" /> ยังเว้นว่าง {{ missing }} ค่า บันทึกไว้ก่อนได้ เติมทีหลังก็ได้</p>
     </div>
     <template #footer>
       <Button label="ยกเลิก" severity="secondary" text :disabled="saving" @click="visible = false" />

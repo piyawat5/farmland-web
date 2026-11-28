@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '@/api'
 import type { CalendarData } from '@/api/types'
 import { fmtDayWithRel, fmtTime } from '@/lib/date'
@@ -8,7 +8,8 @@ import { addDays, dayDiff, startOfDay, ymd } from '@/lib/schedule'
 // ════════════════════════════════════════════════════════════════════
 //  ปฏิทิน (ข้อ 4.5 — ย้ายมาเป็นแท็บในหน้าแจ้งเตือน) — เขียนเองแทน FullCalendar (เบา + เข้าธีม)
 //  งานที่ทำแล้วลงวันที่ "ทำจริง" (บทเรียน v1) · อนาคตโชว์ "ตามแผน" (สมมติว่าทำตรงเวลา)
-//  แตะวัน → รายการของวันนั้นด้านล่าง
+//  แตะวัน (มือถือ) / ชี้วัน (คอม) → กล่องรายการลอยชี้ออกมาจากวันนั้น ด้านบน (ไม่พอที่ = ด้านล่าง)
+//  (เดิมรายการอยู่ใต้ปฏิทิน ต้องเลื่อนลงไปดู · ผู้ใช้ขอเปลี่ยน 2026-11-17)
 // ════════════════════════════════════════════════════════════════════
 
 const props = defineProps<{ systemId: number | null }>()
@@ -55,7 +56,70 @@ const byDay = computed(() => {
   return map
 })
 
-const selectedItems = computed(() => byDay.value.get(ymd(selected.value)) ?? [])
+// ── กล่องรายการลอย ──
+const calEl = ref<HTMLElement | null>(null)
+const popEl = ref<HTMLElement | null>(null)
+type Pop = { day: Date; x: number; top: number; h: number; left: number; arrow: number; below: boolean; pinned: boolean }
+const pop = ref<Pop | null>(null)
+const popItems = computed(() => (pop.value ? (byDay.value.get(ymd(pop.value.day)) ?? []) : []))
+let closeTimer: ReturnType<typeof setTimeout> | null = null
+const stopClose = () => {
+  if (closeTimer) clearTimeout(closeTimer)
+  closeTimer = null
+}
+
+async function openPop(d: Date, el: HTMLElement, pinned: boolean) {
+  stopClose()
+  const x = el.offsetLeft + el.offsetWidth / 2
+  pop.value = { day: d, x, top: el.offsetTop, h: el.offsetHeight, left: x, arrow: 0, below: false, pinned }
+  await nextTick()
+  const box = popEl.value
+  const cal = calEl.value
+  if (!box || !cal || !pop.value) return
+  // ไม่ล้นขอบปฏิทินซ้าย/ขวา · หางยังชี้ที่วันเดิม
+  const w = box.offsetWidth
+  const left = Math.max(0, Math.min(cal.clientWidth - w, x - w / 2))
+  pop.value = { ...pop.value, left, arrow: x - left }
+  await nextTick()
+  // ด้านบนติดแถบบนของจอ → ย้ายไปด้านล่างวันนั้น
+  if (popEl.value && popEl.value.getBoundingClientRect().top < 72) pop.value = { ...pop.value, below: true }
+}
+function closePop() {
+  stopClose()
+  pop.value = null
+}
+function onCellClick(d: Date, e: MouseEvent) {
+  const same = pop.value?.pinned && +pop.value.day === +d
+  pick(d)
+  if (same) return closePop()
+  void openPop(d, e.currentTarget as HTMLElement, true)
+}
+function onCellEnter(d: Date, e: PointerEvent) {
+  if (e.pointerType !== 'mouse' || pop.value?.pinned) return
+  void openPop(d, e.currentTarget as HTMLElement, false)
+}
+function onCellLeave(e: PointerEvent) {
+  if (e.pointerType !== 'mouse' || pop.value?.pinned) return
+  stopClose()
+  closeTimer = setTimeout(() => (pop.value = null), 180)
+}
+// แตะนอกกล่อง/นอกวัน = ปิด · Esc = ปิด
+function onDocDown(e: PointerEvent) {
+  if (!pop.value?.pinned) return
+  const t = e.target as Node
+  if (popEl.value?.contains(t) || (t instanceof Element && t.closest('.fd-cal-cell'))) return
+  closePop()
+}
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && pop.value) closePop()
+}
+document.addEventListener('pointerdown', onDocDown, true)
+window.addEventListener('keydown', onKey)
+onBeforeUnmount(() => {
+  stopClose()
+  document.removeEventListener('pointerdown', onDocDown, true)
+  window.removeEventListener('keydown', onKey)
+})
 
 async function load() {
   loading.value = true
@@ -71,15 +135,16 @@ async function load() {
 watch([month, () => props.systemId], load, { immediate: true })
 
 function shift(n: number) {
+  closePop()
   month.value = new Date(month.value.getFullYear(), month.value.getMonth() + n, 1)
 }
 function goToday() {
+  closePop()
   month.value = new Date(today.getFullYear(), today.getMonth(), 1)
   selected.value = today
 }
 function pick(d: Date) {
   selected.value = d
-  if (d.getMonth() !== month.value.getMonth()) month.value = new Date(d.getFullYear(), d.getMonth(), 1)
 }
 
 defineExpose({ reload: load })
@@ -94,7 +159,7 @@ defineExpose({ reload: load })
       <Button label="วันนี้" size="small" severity="secondary" outlined class="ml-auto" @click="goToday" />
     </div>
 
-    <div class="fd-cal" :class="{ 'is-loading': loading }">
+    <div ref="calEl" class="fd-cal" :class="{ 'is-loading': loading }">
       <div v-for="d in DOW" :key="d" class="fd-cal-dow">{{ d }}</div>
       <button
         v-for="d in cells"
@@ -106,13 +171,46 @@ defineExpose({ reload: load })
           'is-today': +d === +today,
           'is-selected': +d === +selected,
         }"
-        @click="pick(d)"
+        :aria-label="`${fmtDayWithRel(d)} งาน ${(byDay.get(ymd(d)) ?? []).length} อย่าง`"
+        @click="(e: MouseEvent) => onCellClick(d, e)"
+        @pointerenter="(e: PointerEvent) => onCellEnter(d, e)"
+        @pointerleave="onCellLeave"
       >
         <span class="fd-cal-num">{{ d.getDate() }}</span>
         <span class="fd-cal-dots">
           <span v-for="it in (byDay.get(ymd(d)) ?? []).slice(0, 4)" :key="it.key" class="fd-cal-dot" :class="`is-${it.tone}`" />
         </span>
       </button>
+
+      <!-- กล่องรายการลอย ชี้ออกมาจากวันที่แตะ/ชี้ -->
+      <div
+        v-if="pop"
+        ref="popEl"
+        class="fd-cal-pop"
+        :class="{ 'is-below': pop.below }"
+        role="dialog"
+        :aria-label="fmtDayWithRel(pop.day)"
+        :style="{ left: `${pop.left}px`, top: pop.below ? `${pop.top + pop.h + 10}px` : `${pop.top - 10}px`, '--arrow': `${pop.arrow}px` }"
+        @pointerenter="stopClose"
+        @pointerleave="onCellLeave"
+      >
+        <div class="fd-cal-pop-head">
+          <span class="font-semibold">{{ fmtDayWithRel(pop.day) }}</span>
+          <button v-if="pop.pinned" type="button" class="fd-cal-pop-x" aria-label="ปิด" @click="closePop"><i class="pi pi-times" /></button>
+        </div>
+        <div class="fd-cal-pop-body">
+          <div v-if="!popItems.length" class="text-muted-color">ไม่มีงานวันนี้</div>
+          <ul v-else class="fd-cal-list">
+            <li v-for="it in popItems" :key="it.key">
+              <span class="text-2xl" aria-hidden="true">{{ it.icon }}</span>
+              <div class="flex-1 min-w-0">
+                <div class="font-semibold">{{ it.title }}</div>
+                <div class="text-sm" :class="`fd-tone-${it.tone}`">{{ it.text }}</div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <div class="fd-cal-legend">
@@ -123,19 +221,7 @@ defineExpose({ reload: load })
       <span><i class="fd-cal-dot is-skip" /> ข้าม</span>
     </div>
 
-    <div class="card fd-cal-day">
-      <div class="font-semibold text-lg mb-2">{{ fmtDayWithRel(selected) }}</div>
-      <div v-if="!selectedItems.length" class="text-muted-color">ไม่มีงานวันนี้</div>
-      <ul v-else class="fd-cal-list">
-        <li v-for="it in selectedItems" :key="it.key">
-          <span class="text-2xl" aria-hidden="true">{{ it.icon }}</span>
-          <div class="flex-1 min-w-0">
-            <div class="font-semibold">{{ it.title }}</div>
-            <div class="text-sm" :class="`fd-tone-${it.tone}`">{{ it.text }}</div>
-          </div>
-        </li>
-      </ul>
-    </div>
+    <p class="m-0 text-sm text-muted-color">แตะวันที่เพื่อดูงานของวันนั้น</p>
   </div>
 </template>
 
@@ -153,6 +239,7 @@ defineExpose({ reload: load })
 }
 
 .fd-cal {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 0.3rem;
@@ -252,8 +339,64 @@ defineExpose({ reload: load })
   }
 }
 
-.fd-cal-day {
-  margin-bottom: 0;
+.fd-cal-pop {
+  position: absolute;
+  z-index: 20;
+  width: min(21rem, 92vw);
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--surface-border);
+  background: var(--p-content-background, var(--surface-card));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  transform: translateY(-100%);
+
+  &.is-below {
+    transform: none;
+  }
+  // หางชี้ลงหาวันที่ (ด้านล่างวัน = ชี้ขึ้น)
+  &::after {
+    content: '';
+    position: absolute;
+    left: var(--arrow);
+    bottom: -0.45rem;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-left: -0.45rem;
+    transform: rotate(45deg);
+    background: inherit;
+    border-right: 1px solid var(--surface-border);
+    border-bottom: 1px solid var(--surface-border);
+  }
+  &.is-below::after {
+    bottom: auto;
+    top: -0.45rem;
+    border: 0;
+    border-left: 1px solid var(--surface-border);
+    border-top: 1px solid var(--surface-border);
+  }
+}
+.fd-cal-pop-body {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.fd-cal-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+
+  span {
+    flex: 1;
+  }
+}
+.fd-cal-pop-x {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: inherit;
+  cursor: pointer;
 }
 
 .fd-cal-list {

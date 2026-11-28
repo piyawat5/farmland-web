@@ -50,6 +50,27 @@ export function planFoodLabel(items: FeedItem[], p: FeedingPlan): string {
 
 export const EMOJIS = ['🐟', '🐚', '🦐', '🦀', '🐌', '🪱', '🦑', '🥬', '🍤', '📦']
 
+/**
+ * 1 กก. ได้ประมาณกี่ชิ้น — ค่าเดาตั้งต้นตอนซื้อเป็นกิโลครั้งแรก (ผู้ใช้แก้ได้ แล้วระบบจำค่าที่ใช้ล่าสุดไว้ที่อาหาร)
+ * หอยแมลงภู่ทั้งเปลือกขนาดกลาง ~25-35 ตัว/กก. · ปลาหั่นชิ้นพอดีปู ~20-30 ชิ้น/กก. · กุ้งฝอย/กุ้งเล็ก ~50-80 ตัว/กก.
+ */
+export function guessPiecesPerKg(name: string): number {
+  if (/หอย/.test(name)) return 30
+  if (/กุ้ง/.test(name)) return 60
+  if (/ปลา/.test(name)) return 25
+  return 30
+}
+
+/** 2 → "2" · 1.5 → "1.5" · 0.25 → "0.25" */
+export const fmtKgNum = (kg: number) => kg.toLocaleString('en-US', { maximumFractionDigits: 2 })
+
+/** สต็อกเป็นชิ้น → ประมาณกี่กิโล (โชว์ใต้จำนวนชิ้น สำหรับคนที่ซื้อเป็นกิโล) */
+export function approxKg(it: { qty: number; piecesPerKg?: number | null }): string | null {
+  if (!it.piecesPerKg) return null
+  const kg = it.qty / it.piecesPerKg
+  return `≈ ${fmtKgNum(Math.round(kg * 10) / 10)} กก.`
+}
+
 // ── อ่านออกเสียง (โหมดเสียงนำทาง) ──
 const LETTER_TH: Record<string, string> = {
   A: 'เอ', B: 'บี', C: 'ซี', D: 'ดี', E: 'อี', F: 'เอฟ', G: 'จี', H: 'เอช', I: 'ไอ', J: 'เจ', K: 'เค', L: 'แอล', M: 'เอ็ม',

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { WaterDo, WaterParam, WaterRuleInput, WaterState, WaterWhen } from '@/api/types'
+import ComboSelect from '@/components/ComboSelect.vue'
 import Sparkline from './Sparkline.vue'
 import WaterBottle from './WaterBottle.vue'
 import { fmtDayLong, relDay } from '@/lib/date'
@@ -184,7 +185,7 @@ const shownName = computed(() => name.value.trim() || 'ค่านี้')
 
       <label class="fd-unit">
         <span>หน่วย</span>
-        <Select v-model="unit" :options="PARAM_UNITS" editable placeholder="เช่น หยด" class="flex-1" />
+        <ComboSelect v-model="unit" :options="PARAM_UNITS" placeholder="เช่น หยด" class="flex-1" />
       </label>
 
       <!-- ประโยคกฎ: ต่ำ / สูง -->
@@ -221,14 +222,14 @@ const shownName = computed(() => name.value.trim() || 'ค่านี้')
           <span class="fd-arrow">→</span>
           <SelectButton v-model="s.action" :options="ACTIONS" option-label="label" option-value="value" :aria-label="`ถ้า${s.when === 'LOW' ? 'ต่ำ' : 'สูง'}ให้ทำอะไร`" class="fd-actions" />
         </div>
-        <p v-if="!s.action" class="m-0 text-sm text-muted-color">ยังไม่ได้ตั้ง — ระบบแค่บอกว่า{{ s.when === 'LOW' ? 'ต่ำ' : 'สูง' }}</p>
+        <p v-if="!s.action" class="m-0 text-sm text-muted-color">ยังไม่ได้ตั้ง ระบบแค่บอกว่า{{ s.when === 'LOW' ? 'ต่ำ' : 'สูง' }}</p>
 
         <template v-if="s.action === 'DOSE'">
           <div class="fd-dose">
             <span>ใส่</span>
-            <Select v-model="s.substance" :options="substanceNames" editable placeholder="สาร (พิมพ์ชื่อใหม่ได้)" class="fd-sub" />
+            <ComboSelect v-model="s.substance" :options="substanceNames" placeholder="สาร (พิมพ์ชื่อใหม่ได้)" class="fd-sub" />
             <InputNumber v-model="s.amount" :min="0" :min-fraction-digits="0" :max-fraction-digits="2" :use-grouping="false" locale="en-US" inputmode="decimal" input-class="fd-amt" aria-label="จำนวน" />
-            <Select v-model="s.doseUnit" :options="DOSE_UNITS" editable class="fd-dunit" aria-label="หน่วยของสาร" />
+            <ComboSelect v-model="s.doseUnit" :options="DOSE_UNITS" class="fd-dunit" aria-label="หน่วยของสาร" />
           </div>
           <div class="fd-dose">
             <span>ค่าจะ{{ s.when === 'LOW' ? 'ขึ้น' : 'ลง' }}</span>

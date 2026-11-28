@@ -21,7 +21,7 @@ function status(it: FeedItem): { tone: 'ok' | 'warn' | 'muted'; text: string } {
   if (!it.stockSet) return { tone: 'muted', text: 'ยังไม่ได้ใส่จำนวน' }
   const f = it.forecast
   if (!f || !f.used) return { tone: 'muted', text: 'ไม่ได้ใช้ในแผน 30 วันนี้' }
-  if (f.low) return { tone: 'warn', text: f.rounds <= 0 ? 'ไม่พอรอบหน้า' : `พออีก ${f.rounds} รอบ — ใกล้หมด` }
+  if (f.low) return { tone: 'warn', text: f.rounds <= 0 ? 'ไม่พอรอบหน้า' : `พออีก ${f.rounds} รอบ ใกล้หมด` }
   return { tone: 'ok', text: f.runsOutOn ? `พออีก ${f.rounds} รอบ (ถึง ${fmtDayShort(f.runsOutOn)})` : 'พอเกิน 30 วัน' }
 }
 </script>

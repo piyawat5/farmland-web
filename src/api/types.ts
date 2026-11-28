@@ -121,6 +121,10 @@ export interface AttentionItem {
   cta: string
   /** ตัวเลขประกอบ เช่น จำนวนล็อตที่ยังไม่ใส่ราคา */
   count?: number
+  /** เรื่องของระบบไหน — ⚠ บนปุ่มขึ้นเฉพาะตอนเลือกระบบนั้นอยู่ (ไม่มี = ทุกระบบ) */
+  systemIds?: number[]
+  /** อาหารที่เกี่ยวข้อง — ⚠ ไปอยู่ที่ปุ่ม "ซื้อ" ของอาหารนั้น */
+  itemIds?: number[]
 }
 
 // ── หลังบ้าน ──
@@ -498,15 +502,22 @@ export interface FeedItem {
   qty: number
   /** เคยใส่จำนวนแล้ว — ยังไม่เคย = ไม่ตัดสต็อก */
   stockSet: boolean
+  /** 1 กก. ได้ประมาณกี่ชิ้น (ซื้อเป็นกิโลครั้งล่าสุด) · null = ยังไม่เคย → เดาจากชื่อ (lib/feed.ts guessPiecesPerKg) */
+  piecesPerKg?: number | null
   active: boolean
   sortOrder?: number
   forecast?: FeedForecast | null
 }
 
+/** ใส่จำนวนเป็นชิ้น หรือเป็นกิโล (kg × piecesPerKg = ชิ้น ระบบแปลงให้) */
+export type StockQtyInput = { qty: number; kg?: undefined; piecesPerKg?: undefined } | { qty?: undefined; kg: number; piecesPerKg: number }
+
 export interface StockMove {
   id: number
   kind: 'BUY' | 'USE' | 'ADJUST'
   qty: number
+  /** ซื้อ/นับเป็นกิโล (qty = ชิ้นที่แปลงแล้ว) */
+  kg?: number | null
   priceTHB: number | null
   note: string | null
   at: string

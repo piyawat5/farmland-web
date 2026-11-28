@@ -63,6 +63,7 @@ import type {
   SaleItemInput,
   SaleRow,
   StockMove,
+  StockQtyInput,
   GrantInput,
   LotDetail,
   LotSummary,
@@ -199,11 +200,12 @@ export interface ApiClient {
   feed: {
     items(): Promise<FeedItem[]>
     createItem(input: { name: string; emoji?: string | null; unit?: string }): Promise<{ id: number }>
-    updateItem(id: number, input: { name?: string; emoji?: string | null; unit?: string; active?: boolean }): Promise<void>
-    /** + ซื้ออาหาร (ราคาไม่ใส่ก็ได้) */
-    buy(id: number, input: { qty: number; priceTHB?: number | null; note?: string | null }): Promise<void>
-    /** นับสต็อกใหม่ = มีอยู่จริงเท่านี้ */
-    recount(id: number, qty: number): Promise<void>
+    /** active=false = ลบ (ซ่อน · อาหารที่อยู่ในแผน = 400) */
+    updateItem(id: number, input: { name?: string; emoji?: string | null; unit?: string; active?: boolean; piecesPerKg?: number | null }): Promise<void>
+    /** + ซื้ออาหาร (ราคาไม่ใส่ก็ได้) · เป็นชิ้น หรือเป็นกิโล */
+    buy(id: number, input: StockQtyInput & { priceTHB?: number | null; note?: string | null }): Promise<void>
+    /** นับสต็อกใหม่ = มีอยู่จริงเท่านี้ (ชิ้น หรือชั่งเป็นกิโล) */
+    recount(id: number, input: StockQtyInput): Promise<void>
     moves(id: number): Promise<StockMove[]>
     plan(systemId: number): Promise<PlanData>
     savePlan(input: FeedPlanInput): Promise<PlanData>

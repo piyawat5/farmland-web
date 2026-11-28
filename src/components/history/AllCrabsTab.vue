@@ -187,7 +187,7 @@ function open(r: CrabHistoryRow) {
         :total-records="page.total"
         :rows-per-page-options="[15, 30, 50]"
         template="PrevPageLink CurrentPageReport NextPageLink RowsPerPageDropdown"
-        current-page-report-template="{first}–{last} จาก {totalRecords}"
+        current-page-report-template="{first}-{last} จาก {totalRecords}"
         class="fd-hist-pager"
         @page="onPage"
       />

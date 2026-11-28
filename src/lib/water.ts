@@ -97,7 +97,7 @@ export const STATUS_TEXT: Record<WaterStatus, string> = { LOW: 'ต่ำ', HIGH
 
 export function rangeText(p: Pick<WaterParam, 'min' | 'max' | 'unit'>): string {
   const u = p.unit ? ` ${p.unit}` : ''
-  if (p.min != null && p.max != null) return `${fmtNum(p.min)}–${fmtNum(p.max)}${u}`
+  if (p.min != null && p.max != null) return `${fmtNum(p.min)}-${fmtNum(p.max)}${u}`
   if (p.min != null) return `≥ ${fmtNum(p.min)}${u}`
   if (p.max != null) return `≤ ${fmtNum(p.max)}${u}`
   return 'ยังไม่ตั้งเกณฑ์'
@@ -129,14 +129,17 @@ export function bottleShades(color: string) {
   }
 }
 
-/** สถานะน้ำแบบสั้น (แถบบนหน้ากล่องปู + การ์ดหน้าแรก): "✓ น้ำปกติ" / "⚠ Mg ต่ำ · pH สูง" — null = ระบบนี้ไม่ได้วัดค่าไหนเลย */
-export type WaterView = { tone: 'ok' | 'warn' | 'muted'; icon: string; text: string; sub: string; to: string }
+/**
+ * สถานะน้ำแบบสั้น (แถบบนหน้ากล่องปู + การ์ดหน้าแรก): "✓ น้ำปกติ" / "⚠ Mg ต่ำ · pH สูง" — null = ระบบนี้ไม่ได้วัดค่าไหนเลย
+ * setup = ยังตั้งไม่ครบ (ตั้งเกณฑ์ก่อน / ยังไม่เคยวัด) → โชว์ ⚠ สีเหลืองแบบเดียวกับป้ายนำทาง
+ */
+export type WaterView = { tone: 'ok' | 'warn' | 'muted' | 'setup'; icon: string; text: string; sub: string; to: string }
 export function waterView(s: WaterSummary | null): WaterView | null {
   if (!s || !s.params) return null
   const rel = s.testedAt ? relDay(s.testedAt) : ''
   const when = !rel ? '' : rel === 'วันนี้' || rel === 'เมื่อวาน' ? `วัด${rel}` : `วัด ${rel}`
-  if (s.missingTargets === s.params) return { tone: 'muted', icon: '💧', text: 'ตั้งเกณฑ์ค่าน้ำก่อน', sub: '', to: '/water?action=targets' }
-  if (!s.testedAt) return { tone: 'muted', icon: '💧', text: 'ยังไม่เคยวัดค่าน้ำ', sub: 'บันทึกเลย', to: '/water?action=record' }
+  if (s.missingTargets === s.params) return { tone: 'setup', icon: '⚠', text: 'ตั้งเกณฑ์ค่าน้ำก่อน', sub: 'แตะเพื่อตั้ง', to: '/water?action=targets' }
+  if (!s.testedAt) return { tone: 'setup', icon: '⚠', text: 'ยังไม่เคยวัดค่าน้ำ', sub: 'บันทึกเลย', to: '/water?action=record' }
   if (s.off.length) return { tone: 'warn', icon: '⚠', text: s.off.map((o) => `${shortName(o)} ${STATUS_TEXT[o.status]}`).join(' · '), sub: when, to: '/water' }
   return { tone: 'ok', icon: '✓', text: 'น้ำปกติ', sub: when, to: '/water' }
 }

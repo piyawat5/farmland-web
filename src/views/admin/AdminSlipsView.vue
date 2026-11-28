@@ -111,7 +111,7 @@ async function submitReject() {
           <div class="font-semibold text-lg truncate">{{ s.user.name || s.user.email }}</div>
           <div v-if="s.user.name" class="text-sm text-muted-color truncate">{{ s.user.email }}</div>
           <div>{{ s.plan.name }} · <b>{{ fmtBaht(s.amount) }}</b></div>
-          <Message v-if="amountMismatch(s)" severity="warn" size="small">ราคาแพ็กเกจ {{ fmtBaht(s.plan.priceTHB) }} — ยอดไม่ตรง</Message>
+          <Message v-if="amountMismatch(s)" severity="warn" size="small">ราคาแพ็กเกจ {{ fmtBaht(s.plan.priceTHB) }} ยอดไม่ตรง</Message>
           <div class="text-sm text-muted-color">ส่ง{{ fmtDayShort(s.createdAt) }} {{ fmtTime(s.createdAt) }} ({{ relDay(s.createdAt) }})</div>
           <div v-if="s.note" class="text-sm">💬 {{ s.note }}</div>
           <div v-if="s.reviewNote && s.status !== 'PENDING'" class="text-sm text-muted-color">หมายเหตุ: {{ s.reviewNote }}</div>

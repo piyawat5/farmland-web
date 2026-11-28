@@ -41,7 +41,7 @@ const bugAttention = computed(() => attention.byTarget.get('community-bugs'))
     </SelectButton>
 
     <Message v-if="tab === 'ideas' && bugAttention" severity="warn" class="mb-4" icon="pi pi-exclamation-triangle">
-      <button type="button" class="fd-msg-link" @click="tab = 'bugs'">{{ bugAttention.title }} — แตะเพื่ออ่าน</button>
+      <button type="button" class="fd-msg-link" @click="tab = 'bugs'">{{ bugAttention.title }} แตะเพื่ออ่าน</button>
     </Message>
 
     <IdeasTab v-if="tab === 'ideas'" />

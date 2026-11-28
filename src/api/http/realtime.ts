@@ -124,9 +124,9 @@ function connect() {
     startPolling()
     if (!needed()) return
     if (ev.code === 4401) {
-      // token หมดอายุ → refresh แล้วต่อใหม่ (refresh ไม่ผ่าน = เลิกต่อ)
-      const t = await refreshAccessToken()
-      if (!t) {
+      // token หมดอายุ → refresh แล้วต่อใหม่ (แท็บอื่นขอให้แล้ว = ใช้ตัวนั้น · session หมดจริง = เลิกต่อ · เน็ตหลุด = ลองใหม่ตามรอบ)
+      const r = await refreshAccessToken(token)
+      if (!r.ok && r.reason === 'dead') {
         disabled = true
         return
       }

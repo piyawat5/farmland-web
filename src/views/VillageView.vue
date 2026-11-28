@@ -90,7 +90,7 @@ function goMyFarm(id?: number) {
 
 // ── คำขอ / สิทธิ์ ──
 const face = (p: VillagePerson) => p.farmAvatar ?? avatarFromUserId(p.id)
-const decide = (id: number, ok: boolean) => act(`req${id}`, () => (ok ? api.village.approve(id) : api.village.deny(id)), ok ? 'อนุญาตแล้ว — เขาเข้าฟาร์มคุณได้ทุกระบบ' : 'ไม่อนุญาตแล้ว')
+const decide = (id: number, ok: boolean) => act(`req${id}`, () => (ok ? api.village.approve(id) : api.village.deny(id)), ok ? 'อนุญาตแล้ว เขาเข้าฟาร์มคุณได้ทุกระบบ' : 'ไม่อนุญาตแล้ว')
 function revokeVisitor(id: number, name: string | null) {
   confirm.require({
     header: 'ถอนสิทธิ์?',
@@ -123,7 +123,7 @@ async function sendAsk() {
     async () => {
       const r = await api.village.request(u.id, askMsg.value.trim() || null)
       askOpen.value = false
-      toast.add({ severity: 'success', summary: r.alreadyApproved ? 'คุณเข้าฟาร์มนี้ได้อยู่แล้ว' : `ส่งคำขอไปหา ${u.name ?? 'เจ้าของฟาร์ม'} แล้ว — รอเขากดอนุญาต`, life: 3500 })
+      toast.add({ severity: 'success', summary: r.alreadyApproved ? 'คุณเข้าฟาร์มนี้ได้อยู่แล้ว' : `ส่งคำขอไปหา ${u.name ?? 'เจ้าของฟาร์ม'} แล้ว รอเขากดอนุญาต`, life: 3500 })
     },
   )
 }
@@ -168,7 +168,7 @@ const visitSystems = (u: VillageUser) => u.systems.filter((s) => s.canVisit)
         <ul class="vl-points">
           <li>เพื่อนบ้านจะเห็นแค่ <b>ชื่อกับตัวละคร</b> ของคุณ</li>
           <li>ฟาร์มคุณ <b>เข้าไม่ได้</b> จนกว่าคุณจะกดอนุญาตเป็นคน ๆ</li>
-          <li>คนที่เข้ามาเห็นแค่กล่องปู น้ำหนัก % ไข่ และค่าน้ำ — <b>ไม่เห็นต้นทุน ราคา หรือลูกค้า</b></li>
+          <li>คนที่เข้ามาเห็นแค่กล่องปู น้ำหนัก % ไข่ และค่าน้ำ <b>ไม่เห็นต้นทุน ราคา หรือลูกค้า</b></li>
           <li>ออกจากหมู่บ้านเมื่อไรก็ได้</li>
         </ul>
         <div class="flex flex-wrap gap-2">
@@ -284,7 +284,7 @@ const visitSystems = (u: VillageUser) => u.systems.filter((s) => s.canVisit)
         <FarmAvatar :config="face(askTarget)" :size="56" />
         <div>
           <div class="font-semibold">{{ askTarget.name ?? 'เจ้าของฟาร์ม' }}</div>
-          <div class="text-sm text-muted-color">เขาจะเห็น ⚠ ที่เมนูหมู่บ้าน — อนุญาตครั้งเดียวเข้าได้ทุกระบบตลอด</div>
+          <div class="text-sm text-muted-color">เขาจะเห็น ⚠ ที่เมนูหมู่บ้าน อนุญาตครั้งเดียวเข้าได้ทุกระบบตลอด</div>
         </div>
       </div>
       <Textarea v-model="askMsg" rows="2" auto-resize maxlength="200" placeholder="ฝากข้อความถึงเจ้าของ (ไม่ใส่ก็ได้) เช่น อยากดูวิธีจัดกล่องครับ" class="w-full fd-ask-msg" />

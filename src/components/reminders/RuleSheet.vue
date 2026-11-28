@@ -276,7 +276,7 @@ const header = computed(() => (isEdit.value ? 'ตั้งค่าเตือ
         <span class="text-4xl" aria-hidden="true">{{ icon }}</span>
         <div class="flex-1">
           <div class="text-xl font-semibold">{{ title }}</div>
-          <div class="text-sm text-muted-color"><i class="pi pi-lock text-xs" /> เรื่องเริ่มต้น — ปิดได้ แต่ลบไม่ได้</div>
+          <div class="text-sm text-muted-color"><i class="pi pi-lock text-xs" /> เรื่องเริ่มต้น ปิดได้ แต่ลบไม่ได้</div>
         </div>
       </div>
       <div v-else class="flex flex-col gap-2">
@@ -296,7 +296,7 @@ const header = computed(() => (isEdit.value ? 'ตั้งค่าเตือ
         <!-- บ่อยแค่ไหน -->
         <div v-if="isFeeding" class="fd-info">
           <i class="pi pi-info-circle" />
-          <span>เตือนตอนถึงเวลาให้อาหารตามแผน · ปิดเองเมื่อกด "ให้อาหารแล้ว" — ตั้งวัน/เวลา/อาหารได้ที่เมนู <router-link to="/feed">อาหารปู</router-link></span>
+          <span>เตือนตอนถึงเวลาให้อาหารตามแผน · ปิดเองเมื่อกด "ให้อาหารแล้ว" ตั้งวัน/เวลา/อาหารได้ที่เมนู <router-link to="/feed">อาหารปู</router-link></span>
         </div>
 
         <div v-else-if="isCrab" class="flex flex-col gap-2">

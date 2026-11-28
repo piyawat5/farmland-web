@@ -184,7 +184,7 @@ function list(q: IdeaQuery): IdeaPage {
 function ownPending(id: number) {
   const i = ideas.find((x) => x.id === id && x.mine)
   if (!i) throw new ApiError('ไม่พบไอเดีย', 404)
-  if (i.status !== 'PENDING') throw new ApiError('ทีมงานรับเรื่องไปแล้ว แก้ไม่ได้ — พิมพ์บอกในไอเดียใหม่ได้', 400)
+  if (i.status !== 'PENDING') throw new ApiError('ทีมงานรับเรื่องไปแล้ว แก้ไม่ได้ พิมพ์บอกในไอเดียใหม่ได้', 400)
   return i
 }
 
@@ -233,7 +233,7 @@ export const mockCommunity: Pick<ApiClient, 'ideas' | 'bugs' | 'news' | 'learn'>
     create: async (input) => {
       await wait()
       const today = ideas.filter((i) => i.mine && Date.now() - +new Date(i.createdAt) < 86400_000).length
-      if (today >= 5) throw new ApiError('เสนอได้วันละ 5 ไอเดีย — พรุ่งนี้มาเสนอต่อได้', 429)
+      if (today >= 5) throw new ApiError('เสนอได้วันละ 5 ไอเดีย พรุ่งนี้มาเสนอต่อได้', 429)
       const now = new Date().toISOString()
       const row = idea({ title: input.title.trim(), body: input.body?.trim() || null, likeCount: 1, liked: true, mine: true, authorName: 'ฟาร์มตัวอย่าง', createdAt: now })
       ideas.push(row)

@@ -63,7 +63,7 @@ function newReport() {
     <div v-if="loading" class="flex justify-center py-6"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
     <div v-else-if="!rows.length" class="fd-empty">
       <i class="pi pi-check-circle text-4xl" />
-      <span>ยังไม่เคยแจ้งปัญหา — เจออะไรแปลกๆ บอกได้เลย</span>
+      <span>ยังไม่เคยแจ้งปัญหา เจออะไรแปลกๆ บอกได้เลย</span>
     </div>
     <div v-else class="flex flex-col gap-3">
       <button v-for="b in rows" :key="b.id" type="button" class="fd-bug" :class="{ 'is-unread': b.userUnread }" :data-bug="b.id" @click="openId = b.id">

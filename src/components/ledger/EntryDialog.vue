@@ -109,7 +109,7 @@ const now = () => new Date()
         :allow-empty="false"
         class="fd-kind"
       />
-      <p v-if="isElectricAuto" class="m-0 fd-note">⚡ ค่าไฟที่ตัวช่วยประมาณให้ — ใส่ยอดจริงจากบิลได้เลย เดือนนี้ตัวช่วยจะไม่แก้ทับอีก</p>
+      <p v-if="isElectricAuto" class="m-0 fd-note">⚡ ค่าไฟที่ตัวช่วยประมาณให้ ใส่ยอดจริงจากบิลได้เลย เดือนนี้ตัวช่วยจะไม่แก้ทับอีก</p>
 
       <div v-if="!isElectricAuto" class="fd-cats">
         <button v-for="c in cats" :key="c" type="button" class="fd-cat" :class="{ on: category === c }" @click="category = c">
@@ -117,7 +117,7 @@ const now = () => new Date()
           <span>{{ CATEGORY_META[c].label }}</span>
         </button>
       </div>
-      <p v-if="category === 'FEED'" class="m-0 text-sm text-muted-color">ซื้ออาหารที่หน้า "อาหารปู" ลงบัญชีให้เองแล้ว — ช่องนี้สำหรับอาหารที่ไม่ได้นับสต็อก</p>
+      <p v-if="category === 'FEED'" class="m-0 text-sm text-muted-color">ซื้ออาหารที่หน้า "อาหารปู" ลงบัญชีให้เองแล้ว ช่องนี้สำหรับอาหารที่ไม่ได้นับสต็อก</p>
       <p v-if="kind === 'expense' && !category" class="m-0 text-sm text-muted-color">ซื้อปู (ล็อต) · ขายปู · ซื้ออาหารในสต็อก ระบบลงให้เองแล้ว ไม่ต้องลงซ้ำ</p>
 
       <label class="flex flex-col gap-1">

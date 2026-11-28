@@ -5,7 +5,7 @@ import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { CrabSystem, SystemLayout } from '@/api/types'
 import { useFarmStore } from '@/stores/farm'
-import { LAYOUTS, layoutOf } from '@/lib/farm'
+import { LAYOUTS, layoutOf, rowLetter } from '@/lib/farm'
 import LayoutIcon from './LayoutIcon.vue'
 
 // ════════════════════════════════════════════════════════════════════
@@ -47,6 +47,10 @@ const isBasket = computed(() => layout.value === 'BASKET')
 const sides = computed(() => (layout.value === 'CONDO_DOUBLE' ? 2 : 1))
 const total = computed(() => (rows.value ?? 0) * (cols.value ?? 0) * sides.value)
 const rowWord = computed(() => (isBasket.value ? 'แถว' : 'ชั้น'))
+// ตัวอย่างรหัสด้านหลัง (หน้า 4 ชั้น A-D → หลัง E-H)
+const rowEnd = computed(() => rowLetter(Math.max(0, (rows.value ?? 1) - 1)))
+const backStart = computed(() => rowLetter(rows.value ?? 1))
+const backEnd = computed(() => rowLetter(Math.max(0, (rows.value ?? 1) * 2 - 1)))
 const colWord = computed(() => (isBasket.value ? 'ตะกร้าต่อแถว' : 'กล่องต่อชั้น'))
 
 function chooseLayout(l: SystemLayout) {
@@ -55,7 +59,8 @@ function chooseLayout(l: SystemLayout) {
 }
 
 async function save() {
-  if (!name.value.trim() || !rows.value || !cols.value) return
+  // กันกดซ้ำ (เจอจริง: ได้ "ระบบปู 1" 2 ระบบในมิลลิวินาทีเดียวกัน → แจ้งเตือนขึ้นซ้ำทุกเรื่อง)
+  if (saving.value || !name.value.trim() || !rows.value || !cols.value) return
   saving.value = true
   try {
     if (props.edit) {
@@ -137,11 +142,11 @@ function remove() {
       <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1">
           <span class="font-medium">จำนวน{{ rowWord }}</span>
-          <InputNumber v-model="rows" :min="1" :max="30" show-buttons button-layout="horizontal" input-class="w-full text-center" />
+          <InputNumber v-model="rows" :min="1" :max="30" :max-fraction-digits="0" show-buttons button-layout="horizontal" input-class="w-full text-center" />
         </label>
         <label class="flex flex-col gap-1">
           <span class="font-medium">{{ colWord }}</span>
-          <InputNumber v-model="cols" :min="1" :max="60" show-buttons button-layout="horizontal" input-class="w-full text-center" />
+          <InputNumber v-model="cols" :min="1" :max="60" :max-fraction-digits="0" show-buttons button-layout="horizontal" input-class="w-full text-center" />
         </label>
       </div>
 
@@ -152,8 +157,11 @@ function remove() {
           <template v-if="sides === 2">(ด้านหน้า {{ total / 2 }} + ด้านหลัง {{ total / 2 }})</template>
         </span>
       </div>
+      <Message v-if="edit && sides === 2 && rows != null && rows !== edit.rows" severity="warn" size="small">
+        เปลี่ยนจำนวนชั้นแล้ว รหัสกล่องด้านหลังจะเลื่อนเป็น {{ backStart }}-{{ backEnd }} (ถ้าเขียนรหัสติดกล่องไว้ ต้องเขียนใหม่)
+      </Message>
       <p v-if="!edit" class="m-0 text-sm text-muted-color">
-        รหัสกล่องจะเป็น A1, A2, … (A = {{ isBasket ? 'แถวแรก' : 'ชั้นบนสุด' }}, เลข 1 = ซ้ายสุด) · เพิ่ม/ลดทีหลังได้
+        รหัสกล่องจะเป็น A1, A2, … (A = {{ isBasket ? 'แถวแรก' : 'ชั้นบนสุด' }}, เลข 1 = ซ้ายสุด)<template v-if="sides === 2"> · ด้านหลังต่อตัวอักษรจากด้านหน้า (หน้า A-{{ rowEnd }} หลัง {{ backStart }}-{{ backEnd }}) รหัสไม่ซ้ำกัน</template> · เพิ่ม/ลดทีหลังได้
       </p>
     </div>
 

@@ -21,7 +21,11 @@ const toast = useToast()
 const onDays = ref(1)
 const offDays = ref(1)
 const custom = ref(false)
-const start = ref<'today' | 'tomorrow'>('today')
+/** วันแรกที่ให้ (วงรอบนับจากวันนี้) · keep = ใช้ของเดิม (แก้แผน) · pick = เลือกจากปฏิทิน (เริ่มไปตั้งแต่หลายวันก่อนก็ได้) */
+const start = ref<'keep' | 'yesterday' | 'today' | 'tomorrow' | 'pick'>('today')
+const pickDate = ref<Date | null>(null)
+const MIN_PICK = addDays(startOfDay(new Date()), -60)
+const MAX_PICK = addDays(startOfDay(new Date()), 30)
 const timeOfDay = ref('18:00')
 const pattern = ref<FeedPattern>('SINGLE')
 const itemId = ref<number | null>(null)
@@ -37,7 +41,8 @@ watch(visible, (v) => {
   onDays.value = p?.onDays ?? 1
   offDays.value = p?.offDays ?? 1
   custom.value = !!p && !CYCLES.some((c) => c.onDays === p.onDays && c.offDays === p.offDays)
-  start.value = 'today'
+  start.value = p ? 'keep' : 'today'
+  pickDate.value = null
   timeOfDay.value = p?.timeOfDay ?? '18:00'
   pattern.value = p?.pattern ?? 'SINGLE'
   itemId.value = p?.itemId ?? active.value[0]?.id ?? null
@@ -54,7 +59,22 @@ const stepOn = (n: number) => (onDays.value = Math.min(14, Math.max(1, onDays.va
 const stepOff = (n: number) => (offDays.value = Math.min(14, Math.max(0, offDays.value + n)))
 const stepPieces = (n: number) => (pieces.value = Math.min(20, Math.max(0.5, Math.round((pieces.value + n) * 2) / 2)))
 
-const anchor = computed(() => (start.value === 'today' ? ymd(new Date()) : ymd(addDays(new Date(), 1))))
+const oldAnchor = computed(() => (props.plan?.anchorDate ? startOfDay(new Date(props.plan.anchorDate)) : null))
+const anchor = computed(() => {
+  const today = startOfDay(new Date())
+  switch (start.value) {
+    case 'keep':
+      return oldAnchor.value ? ymd(oldAnchor.value) : ymd(today)
+    case 'yesterday':
+      return ymd(addDays(today, -1))
+    case 'tomorrow':
+      return ymd(addDays(today, 1))
+    case 'pick':
+      return ymd(pickDate.value ?? today)
+    default:
+      return ymd(today)
+  }
+})
 const preview = computed(() => {
   const p = { onDays: onDays.value, offDays: offDays.value, anchorDate: anchor.value, timeOfDay: timeOfDay.value, pattern: pattern.value, itemId: itemId.value, altItemId: altItemId.value }
   const today = startOfDay(new Date())
@@ -68,15 +88,16 @@ const preview = computed(() => {
 const problem = computed(() => {
   if (!itemId.value) return 'เลือกอาหาร'
   if (pattern.value === 'ALTERNATE' && (!altItemId.value || altItemId.value === itemId.value)) return 'เลือกอาหารอย่างที่ 2'
+  if (start.value === 'pick' && !pickDate.value) return 'เลือกวันเริ่ม'
   return null
 })
 
 async function save() {
-  if (problem.value) return
+  if (problem.value || saving.value) return
   saving.value = true
   try {
-    // แก้แผนเดิมโดยไม่เปลี่ยนวงรอบ = คง anchor เดิม (วันให้อาหารไม่เลื่อน)
-    const keepAnchor = props.plan && props.plan.onDays === onDays.value && props.plan.offDays === offDays.value && start.value === 'today'
+    // "ตามเดิม" = คง anchor เดิม (วันให้อาหารไม่เลื่อน)
+    const keepAnchor = !!props.plan && start.value === 'keep'
     await api.feed.savePlan({
       systemId: props.systemId,
       onDays: onDays.value,
@@ -131,9 +152,26 @@ async function save() {
       <section class="flex flex-col gap-2">
         <div class="fd-label">เริ่มให้วันไหน</div>
         <div class="fd-chips">
+          <button v-if="plan" type="button" class="fd-chip" :class="{ 'is-on': start === 'keep' }" @click="start = 'keep'">
+            ตามเดิม<template v-if="oldAnchor"> ({{ fmtDayShort(oldAnchor).split(' ').slice(0, 2).join(' ') }})</template>
+          </button>
+          <button type="button" class="fd-chip" :class="{ 'is-on': start === 'yesterday' }" @click="start = 'yesterday'">เมื่อวาน</button>
           <button type="button" class="fd-chip" :class="{ 'is-on': start === 'today' }" @click="start = 'today'">วันนี้</button>
           <button type="button" class="fd-chip" :class="{ 'is-on': start === 'tomorrow' }" @click="start = 'tomorrow'">พรุ่งนี้</button>
+          <button type="button" class="fd-chip" :class="{ 'is-on': start === 'pick' }" @click="start = 'pick'"><i class="pi pi-calendar" /> เลือกวัน</button>
         </div>
+        <DatePicker
+          v-if="start === 'pick'"
+          v-model="pickDate"
+          :min-date="MIN_PICK"
+          :max-date="MAX_PICK"
+          date-format="d/m/yy"
+          show-icon
+          :manual-input="false"
+          placeholder="แตะเพื่อเลือกวันที่เริ่มให้"
+          class="w-full"
+        />
+        <div class="text-sm text-muted-color">เริ่มไปแล้วหลายวัน เลือกวันแรกที่ให้จริง ระบบจะนับรอบต่อให้ถูก</div>
       </section>
 
       <section class="flex flex-col gap-2">
@@ -195,7 +233,7 @@ async function save() {
         <div class="fd-week">
           <div v-for="d in preview" :key="+d.day" class="fd-week-day" :class="{ 'is-off': !d.feed }">
             <span>{{ fmtDayShort(d.day).split(' ').slice(0, 2).join(' ') }}</span>
-            <b>{{ d.feed ? (d.item?.emoji ?? '🍤') : '–' }}</b>
+            <b>{{ d.feed ? (d.item?.emoji ?? '🍤') : '-' }}</b>
           </div>
         </div>
       </section>

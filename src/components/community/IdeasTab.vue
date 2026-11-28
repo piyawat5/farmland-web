@@ -114,7 +114,7 @@ function onSaved(i: Idea) {
 function remove(i: Idea) {
   confirm.require({
     header: 'ลบไอเดียนี้?',
-    message: `"${i.title}" — ❤ ที่คนอื่นกดไว้จะหายด้วย`,
+    message: `"${i.title}" ❤ ที่คนอื่นกดไว้จะหายด้วย`,
     acceptLabel: 'ลบ',
     rejectLabel: 'ยังก่อน',
     acceptProps: { severity: 'danger' },
