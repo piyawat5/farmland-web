@@ -19,6 +19,7 @@ const form = reactive<ShopSettings>({
   facebookUrl: null,
   lineOaUrl: null,
   graceDays: 3,
+  trialDays: 14,
 })
 const qr = ref('')
 
@@ -55,6 +56,7 @@ async function save() {
       facebookUrl: blankToNull(form.facebookUrl) ?? '',
       lineOaUrl: blankToNull(form.lineOaUrl) ?? '',
       graceDays: form.graceDays,
+      trialDays: form.trialDays,
     })
     Object.assign(form, saved)
     toast.add({ severity: 'success', summary: 'บันทึกแล้ว', life: 2500 })
@@ -121,6 +123,11 @@ async function save() {
         <label class="flex flex-col gap-1">
           <span>หมดอายุแล้วยังใช้ต่อได้อีกกี่วัน (ช่วงให้โอนต่ออายุ)</span>
           <InputNumber v-model="form.graceDays" :min="0" :max="30" show-buttons class="w-40" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span>ทดลองใช้ฟรีกี่วัน (0 = ปิด)</span>
+          <InputNumber v-model="form.trialDays" :min="0" :max="90" show-buttons class="w-40" />
+          <small class="text-muted-color">ลูกค้าใหม่กดเริ่มเองที่หน้าแพ็กเกจ เปิดใช้ทันทีไม่ต้องแนบสลิป บัญชีละครั้ง · มีคนเริ่มทดลองแล้วระบบส่งอีเมลบอก</small>
         </label>
       </section>
 

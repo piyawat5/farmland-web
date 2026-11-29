@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { WaterState } from '@/api/types'
@@ -10,12 +11,15 @@ import { PARAM_UNITS, TARGET_HINT } from '@/lib/water'
 // ════════════════════════════════════════════════════════════════════
 //  ตั้งเกณฑ์ค่าน้ำทีเดียวทุกค่า (ครั้งแรก · ⚠ water_targets_missing)
 //  หน่วยแล้วแต่ชุดทดสอบของฟาร์ม (หยด / ppm …) — ค่าไหนไม่ได้วัด ปิดสวิตช์ไว้ (ไม่ขึ้นตอนบันทึก ไม่เตือน)
+//  ระบบใหม่ได้ค่ามาตรฐาน (mg/L) อยู่แล้ว · "ใช้ค่ามาตรฐาน" = เกณฑ์ + กฎของ 8 ค่าหลักกลับเป็นค่ามาตรฐาน
 // ════════════════════════════════════════════════════════════════════
 
 const visible = defineModel<boolean>('visible', { required: true })
 const props = defineProps<{ systemId: number; state: WaterState }>()
 const emit = defineEmits<{ saved: [state: WaterState] }>()
 const toast = useToast()
+const confirm = useConfirm()
+const resetting = ref(false)
 
 type Row = { id: number; key: string | null; name: string; color: string; min: number | null; max: number | null; unit: string; active: boolean }
 const rows = ref<Row[]>([])
@@ -27,6 +31,29 @@ watch(visible, (v) => {
 
 const bad = (r: Row) => r.active && r.min != null && r.max != null && r.min > r.max
 const missing = computed(() => rows.value.filter((r) => r.active && r.min == null && r.max == null).length)
+
+function useDefaults() {
+  confirm.require({
+    header: 'ใช้ค่ามาตรฐาน?',
+    message: 'เกณฑ์และสิ่งที่ต้องทำเมื่อค่าต่ำ/สูง ของ 8 ค่าหลักจะเปลี่ยนเป็นค่ามาตรฐาน (หน่วย mg/L) · ค่าที่เพิ่มเองไม่เปลี่ยน · ผลวัดเดิมจะถูกเทียบกับเกณฑ์ใหม่',
+    acceptLabel: 'ใช้ค่ามาตรฐาน',
+    rejectLabel: 'ไม่',
+    accept: async () => {
+      if (resetting.value) return
+      resetting.value = true
+      try {
+        const st = await api.water.resetDefaults(props.systemId)
+        toast.add({ severity: 'success', summary: 'ใช้ค่ามาตรฐานแล้ว', life: 2500 })
+        visible.value = false
+        emit('saved', st)
+      } catch (e) {
+        toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+      } finally {
+        resetting.value = false
+      }
+    },
+  })
+}
 
 async function save() {
   if (rows.value.some(bad)) return
@@ -51,6 +78,10 @@ async function save() {
   <Dialog v-model:visible="visible" modal header="ตั้งเกณฑ์ค่าน้ำ" :style="{ width: '40rem' }" :breakpoints="{ '640px': '100vw' }">
     <div class="flex flex-col gap-3">
       <p class="m-0 text-muted-color">ใส่ช่วงที่ต้องการของแต่ละค่า ตามหน่วยของชุดทดสอบที่ใช้ · ค่าไหนไม่ได้วัด ปิดสวิตช์ไว้</p>
+      <div class="fd-std">
+        <span class="flex-1 text-sm text-muted-color">ค่ามาตรฐานใช้หน่วย mg/L · ชุดตรวจแบบนับหยดหรือหน่วยอื่น แก้ตัวเลขได้เลย</span>
+        <Button label="ใช้ค่ามาตรฐาน" icon="pi pi-refresh" size="small" severity="secondary" outlined :loading="resetting" :disabled="saving" @click="useDefaults" />
+      </div>
       <div v-for="r in rows" :key="r.id" class="fd-trow" :class="{ 'is-off': !r.active, 'is-bad': bad(r) }">
         <div class="fd-trow-head">
           <WaterBottle :color="r.color" size="2rem" />
@@ -80,13 +111,22 @@ async function save() {
       <p v-if="missing" class="m-0 text-sm text-amber-600"><i class="pi pi-info-circle" /> ยังเว้นว่าง {{ missing }} ค่า บันทึกไว้ก่อนได้ เติมทีหลังก็ได้</p>
     </div>
     <template #footer>
-      <Button label="ยกเลิก" severity="secondary" text :disabled="saving" @click="visible = false" />
+      <Button label="ยกเลิก" severity="secondary" text :disabled="saving || resetting" @click="visible = false" />
       <Button label="บันทึกเกณฑ์" icon="pi pi-check" :disabled="rows.some(bad)" :loading="saving" @click="save" />
     </template>
   </Dialog>
 </template>
 
 <style scoped lang="scss">
+.fd-std {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--p-primary-500) 8%, transparent);
+}
 .fd-trow {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,5 @@
 import type {
+  Access,
   Facing,
   FarmAvatarConfig,
   FarmDecorItem,
@@ -123,6 +124,8 @@ export interface ApiClient {
     plans(): Promise<Plan[]>
     me(): Promise<MyBilling>
     createSlip(input: { planId: number; imageUrl: string; imagePublicId?: string | null; amount?: number; note?: string | null }): Promise<Slip>
+    /** ทดลองใช้ฟรี เปิดทันที บัญชีละครั้ง → สิทธิ์ใหม่ */
+    startTrial(): Promise<Access>
   }
 
   uploads: {
@@ -136,8 +139,10 @@ export interface ApiClient {
   // ── ฟาร์ม (P2) ──
   systems: {
     list(): Promise<CrabSystem[]>
-    create(input: { name: string; layout: SystemLayout; rows: number; cols: number }): Promise<CrabSystem>
-    update(id: number, input: { name?: string; rows?: number; cols?: number }): Promise<Omit<CrabSystem, 'aliveCrabs'>>
+    /** waterLiters = ปริมาณน้ำทั้งระบบ → ระบบใส่ค่าน้ำมาตรฐาน + คำนวณจำนวนสารปรุงน้ำให้ */
+    create(input: { name: string; layout: SystemLayout; rows: number; cols: number; waterLiters?: number | null }): Promise<CrabSystem>
+    /** เปลี่ยน waterLiters = จำนวนสารในกฎมาตรฐานคิดใหม่ */
+    update(id: number, input: { name?: string; rows?: number; cols?: number; waterLiters?: number | null }): Promise<Omit<CrabSystem, 'aliveCrabs'>>
     remove(id: number): Promise<void>
     grid(id: number): Promise<SystemGrid>
   }
@@ -240,6 +245,8 @@ export interface ApiClient {
     updateParam(id: number, input: WaterParamInput): Promise<void>
     /** ตั้งเกณฑ์ทีเดียวทุกค่า (active:false = ไม่ได้วัดค่านี้) */
     saveTargets(input: { systemId: number; items: { id: number; min: number | null; max: number | null; unit?: string; active: boolean }[] }): Promise<WaterState>
+    /** "ใช้ค่ามาตรฐาน" — เกณฑ์ + กฎต่ำ/สูง ของ 8 ค่าเริ่มต้นกลับเป็นค่ามาตรฐาน (ค่าที่เพิ่มเอง/ผลวัดเดิมไม่แตะ) */
+    resetDefaults(systemId: number): Promise<WaterState>
     saveRule(paramId: number, when: 'LOW' | 'HIGH', input: WaterRuleInput): Promise<void>
     deleteRule(paramId: number, when: 'LOW' | 'HIGH'): Promise<void>
     addSubstance(name: string): Promise<{ id: number }>

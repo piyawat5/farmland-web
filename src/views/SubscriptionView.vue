@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import QRCode from 'qrcode'
@@ -16,6 +16,9 @@ import { promptPayPayload } from '@/lib/promptpay'
 //    ยังไม่มีสิทธิ์: "รอเปิดใช้งาน" (เข้าระบบตัวจริงไม่ได้จนกว่าแอดมินอนุมัติ — ข้อ 5.1)
 //    มีสิทธิ์แล้ว:   ดูวันหมดอายุ + ต่ออายุล่วงหน้า (นับต่อจากวันหมดเดิม)
 //  3 ขั้นใหญ่ เลขกำกับชัดๆ: เลือกแพ็กเกจ → สแกนจ่าย → ส่งสลิป
+//  บัญชีใหม่: การ์ดแรก = ทดลองใช้ฟรี (เลือกไว้ให้) → ปุ่มเดียว เปิดใช้ทันที ไม่ต้องแนบสลิป
+//  มือถือ (เจอจริง 2026-11-28: คนแตะการ์ดทดลองแล้ว "ไม่มีอะไรเกิดขึ้น" เพราะปุ่มอยู่ใต้การ์ด 5 ใบ แล้วออกไปเลย)
+//    → ปุ่ม "เริ่มทดลองใช้ฟรี" อยู่ในกล่องต้อนรับบนสุดด้วย · แตะการ์ดแพ็กเกจ = เลื่อนลงไปขั้นถัดไปให้
 // ════════════════════════════════════════════════════════════════════
 
 const auth = useAuthStore()
@@ -26,8 +29,12 @@ const shop = ref<ShopInfo | null>(null)
 const plans = ref<Plan[]>([])
 const billing = ref<MyBilling | null>(null)
 const loading = ref(true)
-const selectedPlanId = ref<number | null>(null)
+/** 'trial' = การ์ดทดลองใช้ฟรี */
+const selectedPlanId = ref<number | 'trial' | null>(null)
 const qrDataUrl = ref('')
+const starting = ref(false)
+/** หัวข้อขั้นที่ 2 (เริ่มใช้งาน / สแกนจ่าย) — แตะการ์ดแล้วเลื่อนมาที่นี่ */
+const stepTwo = ref<HTMLElement | null>(null)
 
 const slipFile = ref<File | null>(null)
 const slipPreview = ref('')
@@ -38,6 +45,9 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const access = computed(() => billing.value?.access ?? auth.access)
 const selectedPlan = computed(() => plans.value.find((p) => p.id === selectedPlanId.value) ?? null)
 const pendingSlips = computed(() => billing.value?.slips.filter((s) => s.status === 'PENDING') ?? [])
+const trialDays = computed(() => billing.value?.trial.days ?? 0)
+const trialAvailable = computed(() => !!billing.value?.trial.available && !isDemo)
+const trialSelected = computed(() => trialAvailable.value && selectedPlanId.value === 'trial')
 
 const status = computed(() => {
   const a = access.value
@@ -46,21 +56,36 @@ const status = computed(() => {
     case 'ADMIN':
       return { tone: 'ok', icon: 'pi-shield', title: 'คุณเป็นแอดมิน', text: 'ใช้งานได้ทุกอย่างโดยไม่ต้องมีแพ็กเกจ' }
     case 'ACTIVE':
-      return a.lifetime
-        ? { tone: 'ok', icon: 'pi-verified', title: `${a.planName ?? 'แพ็กเกจ'} · ใช้ได้ตลอด`, text: 'ขอบคุณที่ใช้งานครับ' }
+      if (a.lifetime) return { tone: 'ok', icon: 'pi-verified', title: `${a.planName ?? 'แพ็กเกจ'} · ใช้ได้ตลอด`, text: 'ขอบคุณที่ใช้งานครับ' }
+      return a.trial
+        ? { tone: 'ok', icon: 'pi-gift', title: `ทดลองใช้ฟรีถึง${fmtDayLong(a.expiresAt)}`, text: `เหลืออีก ${a.daysLeft} วัน · ซื้อแพ็กเกจตอนนี้ได้เลย วันจะนับต่อจากวันหมดทดลอง ไม่เสียวันที่เหลือ` }
         : { tone: 'ok', icon: 'pi-verified', title: `ใช้งานได้ถึง${fmtDayLong(a.expiresAt)}`, text: `เหลืออีก ${a.daysLeft} วัน · ต่ออายุตอนนี้ได้เลย วันจะนับต่อจากวันหมดเดิม` }
     case 'GRACE':
-      return { tone: 'warn', icon: 'pi-exclamation-triangle', title: 'แพ็กเกจหมดอายุแล้ว', text: `ยังใช้ได้ถึง${fmtDayLong(a.graceUntil)} ต่ออายุก่อนวันนั้นนะครับ` }
+      return a.trial
+        ? { tone: 'warn', icon: 'pi-exclamation-triangle', title: 'หมดช่วงทดลองใช้แล้ว', text: `ยังใช้ได้ถึง${fmtDayLong(a.graceUntil)} เลือกแพ็กเกจก่อนวันนั้น ข้อมูลฟาร์มอยู่ครบ` }
+        : { tone: 'warn', icon: 'pi-exclamation-triangle', title: 'แพ็กเกจหมดอายุแล้ว', text: `ยังใช้ได้ถึง${fmtDayLong(a.graceUntil)} ต่ออายุก่อนวันนั้นนะครับ` }
     case 'EXPIRED':
-      return { tone: 'danger', icon: 'pi-clock', title: 'แพ็กเกจหมดอายุแล้ว', text: 'ข้อมูลฟาร์มยังอยู่ครบ ต่ออายุแล้วใช้ต่อได้ทันที' }
+      return a.trial
+        ? { tone: 'danger', icon: 'pi-clock', title: 'หมดช่วงทดลองใช้แล้ว', text: 'ข้อมูลฟาร์มที่ใส่ไว้ยังอยู่ครบ เลือกแพ็กเกจแล้วใช้ต่อได้ทันที' }
+        : { tone: 'danger', icon: 'pi-clock', title: 'แพ็กเกจหมดอายุแล้ว', text: 'ข้อมูลฟาร์มยังอยู่ครบ ต่ออายุแล้วใช้ต่อได้ทันที' }
     case 'SUSPENDED':
       return { tone: 'danger', icon: 'pi-ban', title: 'บัญชีนี้ถูกระงับ', text: 'กรุณาติดต่อแอดมิน' }
     default:
-      return { tone: 'info', icon: 'pi-gift', title: 'ยินดีต้อนรับ! 🎉', text: 'บัญชียังไม่เปิดใช้งาน เลือกแพ็กเกจ โอนเงิน แล้วส่งสลิป แอดมินจะเปิดให้เร็วที่สุด' }
+      return trialAvailable.value
+        ? { tone: 'info', icon: 'pi-gift', title: 'ยินดีต้อนรับ! 🎉', text: `ทดลองใช้ฟรี ${trialDays.value} วัน กดปุ่มด้านล่างแล้วเข้าใช้ได้ทันที ไม่ต้องจ่าย ไม่ต้องแนบสลิป` }
+        : { tone: 'info', icon: 'pi-gift', title: 'ยินดีต้อนรับ! 🎉', text: 'บัญชียังไม่เปิดใช้งาน เลือกแพ็กเกจ โอนเงิน แล้วส่งสลิป แอดมินจะเปิดให้เร็วที่สุด' }
   }
 })
 
 const canBuy = computed(() => access.value?.reason !== 'ADMIN' && access.value?.reason !== 'SUSPENDED' && !access.value?.lifetime)
+
+/** เลือกแพ็กเกจ → ขั้นถัดไปอยู่นอกจอ (มือถือ การ์ดเรียงลงมายาว) = เลื่อนลงไปให้เห็นว่าต้องทำอะไรต่อ */
+async function pick(id: number | 'trial') {
+  selectedPlanId.value = id
+  await nextTick()
+  const el = stepTwo.value
+  if (el && el.getBoundingClientRect().top > window.innerHeight * 0.7) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 const planLabel = (p: Plan) => (p.durationDays == null ? 'จ่ายครั้งเดียว ใช้ได้ตลอด' : `ใช้ได้ ${p.durationDays} วัน`)
 const perMonth = (p: Plan) =>
@@ -73,7 +98,8 @@ async function load() {
     shop.value = s
     plans.value = p
     billing.value = b
-    if (!selectedPlanId.value) selectedPlanId.value = p.find((x) => x.code === 'YEARLY')?.id ?? p[0]?.id ?? null
+    if (selectedPlanId.value === 'trial' && !trialAvailable.value) selectedPlanId.value = null
+    if (!selectedPlanId.value) selectedPlanId.value = trialAvailable.value ? 'trial' : (p.find((x) => x.code === 'YEARLY')?.id ?? p[0]?.id ?? null)
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
   } finally {
@@ -130,6 +156,29 @@ async function sendSlip() {
   }
 }
 
+/** ปุ่มในกล่องต้อนรับ: ไม่ต้องเลือกการ์ดก่อน */
+function startTrialNow() {
+  selectedPlanId.value = 'trial'
+  void startTrial()
+}
+
+async function startTrial() {
+  // เช็ค flag ก่อน await ใดๆ (กดรัว) · backend ล็อกแถวกันซ้ำอีกชั้น
+  if (starting.value || !trialSelected.value) return
+  starting.value = true
+  try {
+    const a = await api.billing.startTrial()
+    await auth.fetchMe()
+    toast.add({ severity: 'success', summary: 'เริ่มทดลองใช้แล้ว 🎉', detail: `ใช้ได้ทุกเมนูถึง${fmtDayLong(a.expiresAt)}`, life: 5000 })
+    router.replace('/')
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'เริ่มทดลองใช้ไม่สำเร็จ', detail: errorMessage(e), life: 5000 })
+    await load()
+  } finally {
+    starting.value = false
+  }
+}
+
 function copyPromptPay() {
   if (!shop.value?.promptPayId) return
   navigator.clipboard?.writeText(shop.value.promptPayId).then(
@@ -181,6 +230,16 @@ onMounted(load)
           <div>{{ status.text }}</div>
         </div>
         <Button v-if="access?.active" label="เข้าใช้งาน" icon="pi pi-arrow-right" icon-pos="right" @click="router.push('/')" />
+        <Button
+          v-else-if="trialAvailable && canBuy"
+          :label="`เริ่มทดลองใช้ฟรี ${trialDays} วัน`"
+          icon="pi pi-play"
+          size="large"
+          class="fd-status-cta"
+          :loading="starting"
+          :disabled="starting"
+          @click="startTrialNow"
+        />
       </div>
 
       <Message v-if="pendingSlips.length" severity="warn" class="mt-4">
@@ -192,12 +251,25 @@ onMounted(load)
         <h2 class="fd-step"><span>1</span>เลือกแพ็กเกจ</h2>
         <div class="fd-plans">
           <button
+            v-if="trialAvailable"
+            type="button"
+            class="fd-plan is-trial"
+            :class="{ 'is-active': selectedPlanId === 'trial' }"
+            @click="pick('trial')"
+          >
+            <span class="fd-plan-tag">ไม่ต้องจ่าย</span>
+            <span class="text-lg font-semibold">ทดลองใช้</span>
+            <span class="fd-plan-price">ฟรี</span>
+            <span class="text-muted-color">ใช้ได้ {{ trialDays }} วัน</span>
+            <span class="text-sm text-muted-color">ไม่ต้องแนบสลิป เปิดใช้ทันที</span>
+          </button>
+          <button
             v-for="p in plans"
             :key="p.id"
             type="button"
             class="fd-plan"
             :class="{ 'is-active': p.id === selectedPlanId }"
-            @click="selectedPlanId = p.id"
+            @click="pick(p.id)"
           >
             <span v-if="p.code === 'YEARLY'" class="fd-plan-tag">แนะนำ</span>
             <span class="text-lg font-semibold">{{ p.name }}</span>
@@ -208,8 +280,29 @@ onMounted(load)
           </button>
         </div>
 
+        <!-- ทดลองใช้ฟรี: ขั้นเดียวจบ -->
+        <template v-if="trialSelected">
+          <h2 ref="stepTwo" class="fd-step"><span>2</span>เริ่มใช้งาน</h2>
+          <div class="flex flex-col gap-3">
+            <Button
+              :label="`เริ่มทดลองใช้ฟรี ${trialDays} วัน`"
+              icon="pi pi-play"
+              size="large"
+              :loading="starting"
+              :disabled="starting"
+              @click="startTrial"
+            />
+            <ul class="fd-trial-notes">
+              <li>ใช้ได้ทุกเมนูเหมือนตัวจริง ข้อมูลที่ใส่เก็บไว้ให้จริง</li>
+              <li>ครบ {{ trialDays }} วันแล้วข้อมูลฟาร์มยังอยู่ครบ เลือกแพ็กเกจแล้วใช้ต่อได้ทันที</li>
+              <li>ทดลองได้บัญชีละ 1 ครั้ง</li>
+            </ul>
+          </div>
+        </template>
+
+        <template v-else>
         <!-- ② จ่าย -->
-        <h2 class="fd-step"><span>2</span>สแกนจ่ายด้วยแอปธนาคาร</h2>
+        <h2 ref="stepTwo" class="fd-step"><span>2</span>สแกนจ่ายด้วยแอปธนาคาร</h2>
         <div v-if="shop?.promptPayId && selectedPlan" class="fd-pay">
           <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR พร้อมเพย์" class="fd-qr" />
           <div class="flex flex-col gap-2">
@@ -246,6 +339,7 @@ onMounted(load)
           />
           <small v-if="isDemo" class="text-muted-color">เดโมส่งสลิปไม่ได้</small>
         </div>
+        </template>
       </template>
 
       <!-- ติดต่อแอดมิน -->
@@ -312,7 +406,18 @@ onMounted(load)
   }
 }
 
+/* ปุ่มทดลองใช้ในกล่องต้อนรับ: มือถือเต็มบรรทัด กดง่าย */
+.fd-status-cta {
+  flex: 1 1 100%;
+}
+@media (min-width: 640px) {
+  .fd-status-cta {
+    flex: 0 0 auto;
+  }
+}
+
 .fd-step {
+  scroll-margin-top: 1rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -368,6 +473,20 @@ onMounted(load)
   font-size: 1.9rem;
   font-weight: 700;
   color: var(--p-primary-color);
+}
+
+.fd-plan.is-trial .fd-plan-tag {
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+}
+
+.fd-trial-notes {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: var(--text-color-secondary);
 }
 
 .fd-plan-tag {

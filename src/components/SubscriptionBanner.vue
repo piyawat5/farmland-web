@@ -3,17 +3,21 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { fmtDayLong } from '@/lib/date'
 
-// แถบเตือนบนสุดของทุกหน้า: แพ็กเกจเหลือ ≤ 7 วัน หรือหมดอายุแล้ว (ช่วงผ่อนผัน)
+// แถบเตือนบนสุดของทุกหน้า: แพ็กเกจ/ช่วงทดลองเหลือ ≤ 7 วัน หรือหมดอายุแล้ว (ช่วงผ่อนผัน)
 const auth = useAuthStore()
 
 const banner = computed(() => {
   const a = auth.access
   if (!a || a.reason === 'ADMIN' || a.lifetime) return null
   if (a.reason === 'GRACE') {
-    return { tone: 'danger', text: `แพ็กเกจหมดอายุแล้ว ต่ออายุก่อน${fmtDayLong(a.graceUntil)} ไม่งั้นจะเข้าใช้งานไม่ได้` }
+    return a.trial
+      ? { tone: 'danger', text: `หมดช่วงทดลองใช้แล้ว เลือกแพ็กเกจก่อน${fmtDayLong(a.graceUntil)} ข้อมูลฟาร์มยังอยู่ครบ`, cta: 'เลือกแพ็กเกจ' }
+      : { tone: 'danger', text: `แพ็กเกจหมดอายุแล้ว ต่ออายุก่อน${fmtDayLong(a.graceUntil)} ไม่งั้นจะเข้าใช้งานไม่ได้`, cta: 'ต่ออายุ' }
   }
   if (a.daysLeft != null && a.daysLeft <= 7) {
-    return { tone: 'warn', text: `แพ็กเกจเหลืออีก ${a.daysLeft} วัน (หมด${fmtDayLong(a.expiresAt)})` }
+    return a.trial
+      ? { tone: 'warn', text: `ทดลองใช้ฟรีเหลืออีก ${a.daysLeft} วัน (หมด${fmtDayLong(a.expiresAt)}) ซื้อตอนนี้วันนับต่อจากวันหมดทดลอง`, cta: 'เลือกแพ็กเกจ' }
+      : { tone: 'warn', text: `แพ็กเกจเหลืออีก ${a.daysLeft} วัน (หมด${fmtDayLong(a.expiresAt)})`, cta: 'ต่ออายุ' }
   }
   return null
 })
@@ -23,7 +27,7 @@ const banner = computed(() => {
   <div v-if="banner" class="fd-sub-banner" :class="`is-${banner.tone}`">
     <i class="pi pi-exclamation-triangle" />
     <span class="flex-1">{{ banner.text }}</span>
-    <Button label="ต่ออายุ" size="small" :severity="banner.tone === 'danger' ? 'danger' : 'warn'" @click="$router.push('/subscription')" />
+    <Button :label="banner.cta" size="small" :severity="banner.tone === 'danger' ? 'danger' : 'warn'" @click="$router.push('/subscription')" />
   </div>
 </template>
 

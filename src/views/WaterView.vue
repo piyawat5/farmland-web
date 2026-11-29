@@ -10,6 +10,7 @@ import ParamSheet from '@/components/water/ParamSheet.vue'
 import RecordDialog from '@/components/water/RecordDialog.vue'
 import Sparkline from '@/components/water/Sparkline.vue'
 import TargetsDialog from '@/components/water/TargetsDialog.vue'
+import TestKitsDialog from '@/components/water/TestKitsDialog.vue'
 import WaterBottle from '@/components/water/WaterBottle.vue'
 import { fmtDayLong, fmtTime, relDay } from '@/lib/date'
 import { STATUS_TEXT, fmtNum, hasTarget, isPending, rangeText, shortName, statusOf } from '@/lib/water'
@@ -40,6 +41,7 @@ const recordOpen = ref(false)
 const editTest = ref<WaterTestRow | null>(null)
 const editOpen = ref(false)
 const targetsOpen = ref(false)
+const kitsOpen = ref(false)
 const sheet = ref<{ open: boolean; paramId: number | null }>({ open: false, paramId: null })
 
 const PAGE = 20
@@ -96,6 +98,25 @@ const latestOf = (id: number): WaterLatest | null => state.value?.latest.find((l
 const missing = computed(() => active.value.filter((p) => !hasTarget(p)).length)
 const pending = computed(() => state.value?.advice.filter(isPending).length ?? 0)
 const paramOf = (id: number) => state.value?.params.find((p) => p.id === id) ?? null
+
+// ── ปริมาณน้ำ: กฎใส่สารมาตรฐานคิดจำนวนจากลิตร · ระบบเก่ายังไม่ได้ใส่ → ถามตรงนี้ครั้งเดียว ──
+const needLiters = computed(() => !!farm.current && farm.current.waterLiters == null && !!state.value?.params.some((p) => p.rules.some((r) => r.auto && r.action === 'DOSE')))
+const litersIn = ref<number | null>(null)
+const savingLiters = ref(false)
+async function saveLiters() {
+  const id = farm.current?.id
+  if (savingLiters.value || !id || !litersIn.value || litersIn.value < 10) return
+  savingLiters.value = true
+  try {
+    await farm.updateSystem(id, { waterLiters: litersIn.value })
+    toast.add({ severity: 'success', summary: 'บันทึกปริมาณน้ำแล้ว', detail: 'ระบบคำนวณจำนวนสารปรุงน้ำให้แล้ว', life: 3000 })
+    await afterChange()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  } finally {
+    savingLiters.value = false
+  }
+}
 
 /** จุดกราฟของค่า 1 ค่า (เก่า → ใหม่) จากประวัติที่โหลดมา */
 function pointsOf(id: number) {
@@ -187,6 +208,21 @@ const chipsOf = (t: WaterTestRow) => {
         </AttentionMark>
       </div>
 
+      <!-- ปริมาณน้ำ (ระบบเก่า) -->
+      <div v-if="needLiters" class="card fd-section fd-liters">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl" aria-hidden="true">🪣</span>
+          <div class="flex-1 min-w-0">
+            <div class="text-lg font-semibold">น้ำทั้งระบบประมาณกี่ลิตร?</div>
+            <div class="text-muted-color">รวมกล่องปู + ถังกรอง ระบบจะคำนวณให้ว่าต้องใส่สารปรุงน้ำกี่ช้อน (ตอนนี้แนะนำทีละ 1 ช้อน)</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <InputNumber v-model="litersIn" :min="10" :max="100000" :max-fraction-digits="0" suffix=" ลิตร" placeholder="เช่น 400 ลิตร" inputmode="numeric" input-class="w-40" aria-label="ปริมาณน้ำ (ลิตร)" />
+          <Button label="บันทึก" icon="pi pi-check" :disabled="!litersIn || litersIn < 10" :loading="savingLiters" @click="saveLiters" />
+        </div>
+      </div>
+
       <!-- 1) ตอนนี้ -->
       <div class="card fd-section">
         <div class="fd-sec-head">
@@ -198,6 +234,7 @@ const chipsOf = (t: WaterTestRow) => {
           <AttentionMark k="water-record" bubble>
             <Button label="บันทึกค่าน้ำครั้งแรก" icon="pi pi-plus" @click="recordOpen = true" />
           </AttentionMark>
+          <Button label="ยังไม่มีชุดตรวจน้ำ? ดูชุดที่แนะนำ" icon="pi pi-shopping-bag" severity="secondary" text @click="kitsOpen = true" />
         </div>
         <div v-else-if="!state.advice.length" class="fd-ok">
           <span class="fd-ok-icon">✓</span>
@@ -234,7 +271,10 @@ const chipsOf = (t: WaterTestRow) => {
             <Button label="ตั้งเกณฑ์ทั้งหมด" icon="pi pi-sliders-h" severity="secondary" text @click="targetsOpen = true" />
           </AttentionMark>
         </div>
-        <p class="m-0 text-sm text-muted-color">แตะการ์ดเพื่อตั้งเกณฑ์ และบอกว่าถ้าต่ำ/สูงต้องใส่อะไร</p>
+        <p class="m-0 text-sm text-muted-color">
+          แตะการ์ดเพื่อดู/แก้เกณฑ์ และสิ่งที่ต้องทำเมื่อค่าต่ำ/สูง ·
+          <button type="button" class="fd-link" @click="kitsOpen = true">ชุดตรวจน้ำที่แนะนำ</button>
+        </p>
         <div class="fd-params">
           <button v-for="p in active" :key="p.id" type="button" class="fd-pcard" :class="`is-${tone(p)}`" @click="openSheet(p.id)">
             <div class="fd-pcard-top">
@@ -293,6 +333,7 @@ const chipsOf = (t: WaterTestRow) => {
       <RecordDialog v-model:visible="recordOpen" :system-id="farm.current.id" :state="state" @saved="afterChange" @rule="openSheet" />
       <RecordDialog v-model:visible="editOpen" :system-id="farm.current.id" :state="state" :test="editTest" @saved="afterChange" />
       <TargetsDialog v-model:visible="targetsOpen" :system-id="farm.current.id" :state="state" @saved="onTargets" />
+      <TestKitsDialog v-model:visible="kitsOpen" />
       <ParamSheet v-model:visible="sheet.open" :system-id="farm.current.id" :state="state" :param-id="sheet.paramId" :points="sheet.paramId ? pointsOf(sheet.paramId) : []" @saved="afterChange" />
     </template>
   </div>
@@ -334,6 +375,18 @@ const chipsOf = (t: WaterTestRow) => {
 }
 .fd-setup {
   border-left: 6px solid #f59e0b;
+}
+.fd-liters {
+  border-left: 6px solid #0ea5e9;
+}
+.fd-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--p-primary-color);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .fd-ok {
   display: flex;

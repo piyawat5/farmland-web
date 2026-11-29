@@ -8,6 +8,7 @@ import Sparkline from './Sparkline.vue'
 import WaterBottle from './WaterBottle.vue'
 import { fmtDayLong, relDay } from '@/lib/date'
 import { BOTTLE_COLORS, DOSE_UNITS, PARAM_UNITS, adviceLabel, doseFor, fmtNum } from '@/lib/water'
+import { useFarmStore } from '@/stores/farm'
 
 // ════════════════════════════════════════════════════════════════════
 //  ค่าที่วัด 1 ค่า (ข้อ 4.10.2–4.10.3) — เกณฑ์ + กฎปรุงน้ำเป็นประโยคเดียว:
@@ -19,6 +20,8 @@ const visible = defineModel<boolean>('visible', { required: true })
 const props = defineProps<{ systemId: number; state: WaterState; paramId: number | null; points: { t: string; v: number }[] }>()
 const emit = defineEmits<{ saved: [] }>()
 const toast = useToast()
+const farm = useFarmStore()
+const liters = computed(() => farm.systems.find((s) => s.id === props.systemId)?.waterLiters ?? null)
 
 type Side = { when: WaterWhen; action: WaterDo | null; substance: string; amount: number | null; doseUnit: string; effect: number | null; note: string }
 const ACTIONS: { value: WaterDo; label: string }[] = [
@@ -64,6 +67,22 @@ watch(visible, (v) => {
 
 const threshold = (s: Side) => (s.when === 'LOW' ? min.value : max.value)
 const latest = computed(() => props.state.latest.find((l) => l.paramId === props.paramId) ?? null)
+
+/** กฎเดิมของด้านนั้น (ไว้เทียบว่าแก้ไหม — ไม่แก้ = ไม่บันทึกซ้ำ กฎมาตรฐานจะได้คิดตามลิตรต่อ) */
+const original = (when: WaterWhen) => param.value?.rules.find((r) => r.when === when) ?? null
+function changed(s: Side): boolean {
+  const r = original(s.when)
+  if (!r) return !!s.action
+  if (s.action !== r.action || s.note.trim() !== (r.note ?? '')) return true
+  if (s.action !== 'DOSE') return false
+  return s.substance.trim() !== subName(r.substanceId) || s.amount !== r.amount || s.doseUnit.trim() !== (r.doseUnit ?? '') || (s.effect ?? null) !== (r.effect ?? null)
+}
+/** กฎใส่สารมาตรฐานที่ยังไม่ได้แก้ → บอกว่าคิดจากกี่ลิตร */
+function autoHint(s: Side): string | null {
+  const r = original(s.when)
+  if (!r?.auto || r.action !== 'DOSE' || changed(s)) return null
+  return liters.value ? `ค่ามาตรฐาน คิดจากน้ำ ${fmtNum(liters.value)} ลิตร · ใส่จริงแล้วค่าขึ้นไม่เท่านี้ แก้ตัวเลขได้เลย` : 'ใส่ปริมาณน้ำของระบบ (หน้าน้ำ) แล้วระบบจะคำนวณ "ค่าจะขึ้น" ให้'
+}
 
 /** ตัวอย่างการคำนวณใต้ประโยค: ใช้ค่าล่าสุดถ้าหลุดด้านนั้น ไม่งั้นสมมติค่าที่เลยเกณฑ์ไปนิดหน่อย */
 function example(s: Side): string | null {
@@ -113,7 +132,9 @@ async function save() {
     else id = (await api.water.addParam({ systemId: props.systemId, ...base })).id
     for (const s of sides.value) {
       const had = param.value?.rules.some((r) => r.when === s.when)
-      if (s.action) await api.water.saveRule(id, s.when, ruleInput(s))
+      if (s.action) {
+        if (changed(s)) await api.water.saveRule(id, s.when, ruleInput(s))
+      }
       else if (had) await api.water.deleteRule(id, s.when)
     }
     toast.add({ severity: 'success', summary: `บันทึก${base.name}แล้ว`, life: 2500 })
@@ -239,9 +260,10 @@ const shownName = computed(() => name.value.trim() || 'ค่านี้')
           <p class="m-0 text-sm text-muted-color">
             {{ s.effect ? `ระบบคำนวณให้ว่าต้องใส่เท่าไรถึงจะ${s.when === 'LOW' ? 'ขึ้นถึงสูงสุด' : 'ลงถึงต่ำสุด'}` : 'ไม่ใส่ "ค่าจะขึ้น" = ใส่เท่านี้ทุกครั้ง' }}
           </p>
+          <p v-if="autoHint(s)" class="fd-auto m-0"><i class="pi pi-check-circle" /> {{ autoHint(s) }}</p>
           <p v-if="example(s)" class="fd-example m-0"><i class="pi pi-lightbulb" /> ตัวอย่าง: {{ example(s) }}</p>
         </template>
-        <InputText v-if="s.action" v-model="s.note" maxlength="200" :placeholder="s.action === 'WARN' ? 'บอกว่าต้องทำอะไร เช่น เปลี่ยนน้ำ 30%' : 'ข้อความเพิ่ม (ไม่ใส่ก็ได้)'" />
+        <InputText v-if="s.action" v-model="s.note" maxlength="200" :placeholder="s.action === 'WARN' ? 'บอกว่าต้องทำอะไร เช่น เปลี่ยนน้ำ 30%' : s.action === 'RETEST' ? 'ต้องทำอะไรก่อนวัดซ้ำ เช่น เปลี่ยนน้ำ 20% (ไม่ใส่ก็ได้)' : 'ข้อความเพิ่ม (ไม่ใส่ก็ได้)'" />
       </div>
 
       <div v-if="paramId" class="flex flex-wrap gap-2">
@@ -337,6 +359,14 @@ const shownName = computed(() => name.value.trim() || 'ค่านี้')
   background: color-mix(in srgb, var(--p-primary-500) 10%, transparent);
   .pi {
     color: #f59e0b;
+  }
+}
+.fd-auto {
+  font-size: 0.88rem;
+  color: var(--text-color-secondary);
+  .pi {
+    color: #16a34a;
+    margin-right: 0.2rem;
   }
 }
 </style>

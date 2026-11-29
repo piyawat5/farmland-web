@@ -110,6 +110,7 @@ declare module 'vue' {
     TargetsDialog: typeof import('./components/water/TargetsDialog.vue')['default']
     TaskCard: typeof import('./components/reminders/TaskCard.vue')['default']
     TasksCard: typeof import('./components/home/TasksCard.vue')['default']
+    TestKitsDialog: typeof import('./components/water/TestKitsDialog.vue')['default']
     Textarea: typeof import('primevue/textarea')['default']
     ThemeDecor: typeof import('./components/ThemeDecor.vue')['default']
     Toast: typeof import('primevue/toast')['default']

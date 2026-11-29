@@ -88,7 +88,7 @@ export const useFarmStore = defineStore('farm', () => {
     await Promise.all([loadGrid(), loadSystems(), useAttentionStore().load()])
   }
 
-  async function createSystem(input: { name: string; layout: SystemLayout; rows: number; cols: number }) {
+  async function createSystem(input: { name: string; layout: SystemLayout; rows: number; cols: number; waterLiters?: number | null }) {
     const s = await api.systems.create(input)
     systems.value = [...systems.value, s]
     select(s.id)
@@ -96,7 +96,7 @@ export const useFarmStore = defineStore('farm', () => {
     return s
   }
 
-  async function updateSystem(id: number, input: { name?: string; rows?: number; cols?: number }) {
+  async function updateSystem(id: number, input: { name?: string; rows?: number; cols?: number; waterLiters?: number | null }) {
     await api.systems.update(id, input)
     await refresh()
   }

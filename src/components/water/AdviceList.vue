@@ -60,7 +60,7 @@ const doneWord = (a: WaterAdvice) => (a.action === 'DOSE' ? 'ใส่แล้�
 
 <template>
   <ul class="fd-advice">
-    <li v-for="{ a, p, l } in rows" :key="a.paramId" :class="{ 'is-done': !!a.done, 'is-retest': a.action === 'RETEST' }">
+    <li v-for="{ a, p, l } in rows" :key="a.paramId" :class="{ 'is-done': !!a.done, 'is-retest': a.action === 'RETEST' && !a.note }">
       <div class="fd-advice-head">
         <WaterBottle :color="p.color" size="2.2rem" />
         <div class="min-w-0 flex-1">
@@ -79,8 +79,8 @@ const doneWord = (a: WaterAdvice) => (a.action === 'DOSE' ? 'ใส่แล้�
         <Button label="ยกเลิก" size="small" severity="secondary" text :loading="busy === a.paramId" @click="undo(a)" />
       </div>
 
-      <!-- วัดซ้ำพรุ่งนี้ -->
-      <div v-else-if="a.action === 'RETEST'" class="fd-advice-do">
+      <!-- วัดซ้ำพรุ่งนี้ (ไม่มีอะไรให้ทำก่อน) -->
+      <div v-else-if="a.action === 'RETEST' && !a.note" class="fd-advice-do">
         <span class="fd-advice-arrow">→</span>
         <span class="flex-1">{{ a.label }} <small class="text-muted-color">· ตั้งแจ้งเตือนวัดค่าน้ำให้แล้ว</small></span>
       </div>
@@ -92,13 +92,14 @@ const doneWord = (a: WaterAdvice) => (a.action === 'DOSE' ? 'ใส่แล้�
         <Button label="รับทราบ" icon="pi pi-check" size="small" :loading="busy === a.paramId" @click="act(a)" />
       </div>
 
-      <!-- ใส่สาร / แค่เตือน -->
+      <!-- ใส่สาร / แค่เตือน / ทำตามข้อความแล้ววัดซ้ำ -->
       <template v-else>
         <div class="fd-advice-do">
           <span class="fd-advice-arrow">→</span>
           <b class="flex-1 fd-advice-label">{{ a.label }}</b>
           <Button :label="`${doneWord(a)} ✓`" :loading="busy === a.paramId" @click="act(a)" />
         </div>
+        <small v-if="a.action === 'RETEST'" class="text-muted-color">ตั้งแจ้งเตือนวัดค่าน้ำพรุ่งนี้ให้แล้ว</small>
         <div v-if="a.action === 'DOSE' && a.amount != null" class="fd-advice-custom">
           <template v-if="custom?.paramId === a.paramId">
             <span>ใส่จริง</span>

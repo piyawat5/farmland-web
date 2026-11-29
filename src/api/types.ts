@@ -19,6 +19,8 @@ export interface Access {
   /** ติดลบ = เลยวันหมดอายุแล้ว (อยู่ในช่วงผ่อนผัน) */
   daysLeft: number | null
   pendingSlips: number
+  /** สิทธิ์ที่ใช้อยู่ (หรือหมดไปล่าสุด) เป็นช่วงทดลองใช้ฟรี */
+  trial: boolean
 }
 
 export interface Me {
@@ -95,12 +97,16 @@ export interface ShopInfo {
   facebookUrl: string | null
   lineOaUrl: string | null
   graceDays: number
+  /** ทดลองใช้ฟรีกี่วัน · 0 = ปิด */
+  trialDays: number
 }
 
 export interface MyBilling {
   access: Access
   slips: Slip[]
   subscriptions: Subscription[]
+  /** available = บัญชีนี้ยังไม่เคยมีสิทธิ์เลย และร้านเปิดทดลองอยู่ */
+  trial: { days: number; available: boolean }
 }
 
 export interface UploadedImage {
@@ -204,6 +210,8 @@ export interface CrabSystem {
   rows: number
   cols: number
   sortOrder: number
+  /** ปริมาณน้ำทั้งระบบ (ลิตร) — ใช้คำนวณจำนวนสารปรุงน้ำ · null = ยังไม่ได้ใส่ */
+  waterLiters: number | null
   aliveCrabs: number
 }
 
@@ -647,6 +655,8 @@ export interface WaterRule {
   /** "ค่าจะขึ้น/ลง [2]" ต่อ amount — null = ใส่เท่า amount ทุกครั้ง */
   effect: number | null
   note: string | null
+  /** กฎมาตรฐานที่ระบบตั้งให้ (ใส่สาร: คิดจากปริมาณน้ำของระบบ) · แก้เองแล้ว = false */
+  auto: boolean
 }
 
 export interface WaterParam {

@@ -131,9 +131,12 @@ function assertNameFree(name: string, exceptId?: number) {
   if (db.systems.some((s) => s.name === name && s.id !== exceptId)) throw new ApiError(`มีระบบชื่อ "${name}" แล้ว ตั้งชื่ออื่น`, 400)
 }
 
+/** mock/water ลงทะเบียนไว้: เปลี่ยนปริมาณน้ำ → คิดจำนวนสารในกฎมาตรฐานใหม่ (เหมือน backend recalcAutoDoses · ไม่ import ไขว้กัน) */
+export const systemHooks: { litersChanged?: (systemId: number, liters: number | null) => void } = {}
+
 // ── ข้อมูลตั้งต้น ──
 function seed() {
-  const sys: MSystem = { id: next('system'), name: 'ระบบหน้าบ้าน', layout: 'CONDO_SINGLE', rows: 4, cols: 8, sortOrder: 1 }
+  const sys: MSystem = { id: next('system'), name: 'ระบบหน้าบ้าน', layout: 'CONDO_SINGLE', rows: 4, cols: 8, sortOrder: 1, waterLiters: 400 }
   db.systems.push(sys)
   createBoxes(sys.id, sys.layout, sys.rows, sys.cols)
   const s1: Contact = { id: next('contact'), type: 'SELLER', name: 'พี่หนึ่ง ตลาดมหาชัย', phone: '081-234-5678', note: null }
@@ -391,7 +394,8 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
     create: async (input) => {
       await wait()
       assertNameFree(input.name.trim())
-      const s: MSystem = { id: next('system'), name: input.name.trim(), layout: input.layout, rows: input.rows, cols: input.cols, sortOrder: db.systems.length + 1 }
+      if (input.waterLiters != null && (input.waterLiters < 10 || input.waterLiters > 100_000)) throw new ApiError('น้ำในระบบต้องอยู่ระหว่าง 10-100,000 ลิตร', 400)
+      const s: MSystem = { id: next('system'), name: input.name.trim(), layout: input.layout, rows: input.rows, cols: input.cols, sortOrder: db.systems.length + 1, waterLiters: input.waterLiters ?? null }
       db.systems.push(s)
       createBoxes(s.id, s.layout, s.rows, s.cols)
       return clone({ ...s, aliveCrabs: 0 })
@@ -407,7 +411,10 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
       if (busy.length) throw new ApiError(`ย่อผังไม่ได้ กล่อง ${[...new Set(busy.map((b) => b.code))].join(', ')} ยังมีปูอยู่ ย้ายปูออกก่อน`, 400)
       leaving.forEach((b) => (b.active = false))
       createBoxes(id, s.layout, rows, cols)
-      Object.assign(s, { name: input.name?.trim() || s.name, rows, cols })
+      if (input.waterLiters != null && (input.waterLiters < 10 || input.waterLiters > 100_000)) throw new ApiError('น้ำในระบบต้องอยู่ระหว่าง 10-100,000 ลิตร', 400)
+      const litersChanged = input.waterLiters !== undefined && input.waterLiters !== s.waterLiters
+      Object.assign(s, { name: input.name?.trim() || s.name, rows, cols }, input.waterLiters !== undefined ? { waterLiters: input.waterLiters } : {})
+      if (litersChanged) systemHooks.litersChanged?.(id, s.waterLiters)
       return clone(s)
     },
     remove: async (id) => {

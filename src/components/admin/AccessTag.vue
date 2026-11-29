@@ -14,11 +14,12 @@ const tag = computed(() => {
       return { value: 'ถูกระงับ', severity: 'danger' }
     case 'ACTIVE':
       if (a.lifetime) return { value: 'ซื้อขาด', severity: 'success' }
+      if (a.trial) return { value: `ทดลอง · เหลือ ${a.daysLeft} วัน`, severity: a.daysLeft != null && a.daysLeft <= 7 ? 'warn' : 'info' }
       return { value: a.daysLeft != null && a.daysLeft <= 7 ? `เหลือ ${a.daysLeft} วัน` : 'ใช้งานอยู่', severity: a.daysLeft != null && a.daysLeft <= 7 ? 'warn' : 'success' }
     case 'GRACE':
-      return { value: 'ผ่อนผัน', severity: 'warn' }
+      return { value: a.trial ? 'หมดทดลอง · ผ่อนผัน' : 'ผ่อนผัน', severity: 'warn' }
     case 'EXPIRED':
-      return { value: 'หมดอายุ', severity: 'danger' }
+      return { value: a.trial ? 'หมดทดลอง' : 'หมดอายุ', severity: 'danger' }
     default:
       return { value: 'ยังไม่จ่าย', severity: 'secondary' }
   }

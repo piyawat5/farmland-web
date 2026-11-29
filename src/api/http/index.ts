@@ -57,6 +57,7 @@ export const httpApi: ApiClient = {
     plans: () => get('/billing/plans'),
     me: () => get('/billing/me'),
     createSlip: (input) => post('/billing/slips', input),
+    startTrial: () => post('/billing/trial'),
   },
 
   uploads: {
@@ -183,6 +184,7 @@ export const httpApi: ApiClient = {
       await patch(`/water/params/${id}`, input)
     },
     saveTargets: (input) => put('/water/params/targets', input),
+    resetDefaults: (systemId) => post('/water/params/defaults', { systemId }),
     saveRule: async (paramId, when, input) => {
       await put(`/water/params/${paramId}/rules/${when}`, input)
     },

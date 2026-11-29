@@ -11,6 +11,7 @@ import LayoutIcon from './LayoutIcon.vue'
 // ════════════════════════════════════════════════════════════════════
 //  สร้าง/แก้ระบบปู (ข้อ 4.6.14) — เลือกแบบจากรูป → ตั้งชื่อ + ชั้น × ช่อง
 //  แบบระบบเปลี่ยนทีหลังไม่ได้ (ผังกล่องผูกกับแบบ) · ขยาย/ย่อผังได้
+//  ปริมาณน้ำ (ลิตร) = ใช้คำนวณจำนวนสารปรุงน้ำในค่ามาตรฐาน · สร้างใหม่ต้องใส่ (ประมาณก็ได้)
 // ════════════════════════════════════════════════════════════════════
 
 const visible = defineModel<boolean>('visible', { required: true })
@@ -25,6 +26,7 @@ const layout = ref<SystemLayout>('CONDO_SINGLE')
 const name = ref('')
 const rows = ref<number | null>(4)
 const cols = ref<number | null>(8)
+const liters = ref<number | null>(null)
 const saving = ref(false)
 
 watch(visible, (open) => {
@@ -35,11 +37,13 @@ watch(visible, (open) => {
     name.value = props.edit.name
     rows.value = props.edit.rows
     cols.value = props.edit.cols
+    liters.value = props.edit.waterLiters
   } else {
     step.value = 'layout'
     name.value = farm.systems.length ? `ระบบปู ${farm.systems.length + 1}` : 'ระบบปู 1'
     rows.value = 4
     cols.value = 8
+    liters.value = null
   }
 })
 
@@ -52,6 +56,9 @@ const rowEnd = computed(() => rowLetter(Math.max(0, (rows.value ?? 1) - 1)))
 const backStart = computed(() => rowLetter(rows.value ?? 1))
 const backEnd = computed(() => rowLetter(Math.max(0, (rows.value ?? 1) * 2 - 1)))
 const colWord = computed(() => (isBasket.value ? 'ตะกร้าต่อแถว' : 'กล่องต่อชั้น'))
+/** สร้างใหม่ต้องใส่ลิตร (คำนวณสารปรุงน้ำ) · แก้ระบบเก่าเว้นว่างได้ */
+const litersOk = computed(() => (liters.value != null ? liters.value >= 10 && liters.value <= 100_000 : !!props.edit))
+const canSave = computed(() => !!name.value.trim() && !!rows.value && !!cols.value && litersOk.value)
 
 function chooseLayout(l: SystemLayout) {
   layout.value = l
@@ -60,14 +67,14 @@ function chooseLayout(l: SystemLayout) {
 
 async function save() {
   // กันกดซ้ำ (เจอจริง: ได้ "ระบบปู 1" 2 ระบบในมิลลิวินาทีเดียวกัน → แจ้งเตือนขึ้นซ้ำทุกเรื่อง)
-  if (saving.value || !name.value.trim() || !rows.value || !cols.value) return
+  if (saving.value || !canSave.value || !rows.value || !cols.value) return
   saving.value = true
   try {
     if (props.edit) {
-      await farm.updateSystem(props.edit.id, { name: name.value, rows: rows.value, cols: cols.value })
+      await farm.updateSystem(props.edit.id, { name: name.value, rows: rows.value, cols: cols.value, waterLiters: liters.value })
       toast.add({ severity: 'success', summary: 'บันทึกแล้ว', life: 2500 })
     } else {
-      await farm.createSystem({ name: name.value, layout: layout.value, rows: rows.value, cols: cols.value })
+      await farm.createSystem({ name: name.value, layout: layout.value, rows: rows.value, cols: cols.value, waterLiters: liters.value })
       toast.add({ severity: 'success', summary: 'สร้างระบบปูแล้ว 🎉', detail: 'ต่อไปกด "รับปูเข้า" เพื่อใส่ปูล็อตแรก', life: 5000 })
     }
     visible.value = false
@@ -160,6 +167,12 @@ function remove() {
       <Message v-if="edit && sides === 2 && rows != null && rows !== edit.rows" severity="warn" size="small">
         เปลี่ยนจำนวนชั้นแล้ว รหัสกล่องด้านหลังจะเลื่อนเป็น {{ backStart }}-{{ backEnd }} (ถ้าเขียนรหัสติดกล่องไว้ ต้องเขียนใหม่)
       </Message>
+      <label class="flex flex-col gap-1">
+        <span class="font-medium">น้ำทั้งระบบประมาณกี่ลิตร</span>
+        <InputNumber v-model="liters" :min="10" :max="100000" :max-fraction-digits="0" suffix=" ลิตร" placeholder="เช่น 400 ลิตร" inputmode="numeric" input-class="w-full" data-tour="system-liters" />
+        <small class="text-muted-color">รวมกล่องปู + ถังกรอง ระบบใช้คำนวณว่าต้องใส่สารปรุงน้ำเท่าไร · ไม่แน่ใจใส่ประมาณไว้ก่อน แก้ทีหลังได้</small>
+      </label>
+
       <p v-if="!edit" class="m-0 text-sm text-muted-color">
         รหัสกล่องจะเป็น A1, A2, … (A = {{ isBasket ? 'แถวแรก' : 'ชั้นบนสุด' }}, เลข 1 = ซ้ายสุด)<template v-if="sides === 2"> · ด้านหลังต่อตัวอักษรจากด้านหน้า (หน้า A-{{ rowEnd }} หลัง {{ backStart }}-{{ backEnd }}) รหัสไม่ซ้ำกัน</template> · เพิ่ม/ลดทีหลังได้
       </p>
@@ -168,7 +181,7 @@ function remove() {
     <template v-if="step === 'size'" #footer>
       <Button v-if="edit && edit.aliveCrabs === 0" label="ลบระบบ" icon="pi pi-trash" severity="danger" text class="mr-auto" @click="remove" />
       <Button label="ยกเลิก" text severity="secondary" @click="visible = false" />
-      <Button :label="edit ? 'บันทึก' : 'สร้างระบบปู'" icon="pi pi-check" :loading="saving" :disabled="!name.trim() || !rows || !cols" @click="save" />
+      <Button :label="edit ? 'บันทึก' : 'สร้างระบบปู'" icon="pi pi-check" :loading="saving" :disabled="!canSave" @click="save" />
     </template>
   </Dialog>
 </template>

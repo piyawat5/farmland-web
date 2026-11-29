@@ -40,6 +40,20 @@ export function doseFor(
   return roundDose(gap / (rule.effect / rule.amount))
 }
 
+/**
+ * "ค่าจะขึ้น" ของกฎมาตรฐาน = ความแรงของสาร ÷ ปริมาณน้ำ (ลิตร) · ไม่รู้ลิตร = null (ใส่เท่า amount ทุกครั้ง)
+ * ปัดให้อ่านง่าย: ≥ 1 ทศนิยม 1 ตำแหน่ง · < 1 สองตำแหน่ง · < 0.1 สามตำแหน่ง (ระบบใหญ่มาก)
+ */
+export function effectFor(strength: number, liters: number | null | undefined): number | null {
+  if (!liters || liters <= 0) return null
+  const x = strength / liters
+  const d = x >= 1 ? 10 : x >= 0.1 ? 100 : 1000
+  return Math.max(0.001, Math.round(x * d) / d)
+}
+
+/** กฎ "วัดซ้ำพรุ่งนี้" ที่มีข้อความ = ต้องทำตามข้อความก่อน (เช่น แอมโมเนียสูง: งดอาหาร · เปลี่ยนน้ำ) → นับเป็นงานค้าง */
+export const retestWithTodo = (a: { action: WaterDoT | null; note: string | null }) => a.action === 'RETEST' && !!a.note?.trim()
+
 /** 1250 → "1,250" · 0.250 → "0.25" */
 export function fmtNum(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 3 })
@@ -55,7 +69,7 @@ export function adviceLabel(a: { action: WaterDoT | null; substanceName: string 
     const qty = a.amount != null ? ` ${fmtAmount(a.amount)} ${a.unit ?? ''}`.trimEnd() : ''
     return `${what}${qty}${a.note ? ` · ${a.note}` : ''}`
   }
-  if (a.action === 'RETEST') return `วัดซ้ำพรุ่งนี้${a.note ? ` · ${a.note}` : ''}`
+  if (a.action === 'RETEST') return a.note ? `${a.note} · วัดซ้ำพรุ่งนี้` : 'วัดซ้ำพรุ่งนี้'
   if (a.action === 'WARN') return a.note || 'จัดการให้ค่ากลับเข้าเกณฑ์'
   return ''
 }
@@ -85,13 +99,32 @@ const DEFAULT_NAME: Record<string, string> = {
 /** ชื่อสั้นบนแถบสถานะ: "Mg ต่ำ" — เปลี่ยนชื่อเองแล้ว = ใช้ชื่อที่ตั้ง */
 export const shortName = (p: { key: string | null; name: string }) => (p.key && DEFAULT_NAME[p.key] === p.name ? ABBR[p.key] : p.name)
 
-/** ตัวอย่างเกณฑ์ที่หน่วยเหมือนกันทุกชุดทดสอบ (ช่องว่างแสดงเป็นตัวอย่างจางๆ) */
+/** ค่ามาตรฐาน (mg/L) โชว์เป็นตัวอย่างจางๆ ในช่องที่ว่าง — ตรงกับ backend services/water/defaults.ts */
 export const TARGET_HINT: Record<string, { min: string; max: string }> = {
-  PH: { min: '7.8', max: '8.3' },
-  SAL: { min: '15', max: '25' },
+  PH: { min: '7.8', max: '8.2' },
+  ALK: { min: '170', max: '240' },
+  MG: { min: '1000', max: '1250' },
+  CA: { min: '320', max: '440' },
+  SAL: { min: '20', max: '25' },
   NH3: { min: '', max: '0.25' },
-  NO2: { min: '', max: '0.5' },
+  NO2: { min: '', max: '1' },
+  K: { min: '220', max: '300' },
 }
+
+/**
+ * ชุดตรวจน้ำที่แนะนำ (การ์ดในหน้าน้ำ · ลูกค้าใหม่ไม่รู้จะเริ่มยังไง — ผู้ใช้ขอ 2026-11-28)
+ * ยี่ห้อที่ผู้ใช้ใช้ประจำ: MONITOR Ca/Mg High Salinity · ตัวอื่นยังไม่ระบุยี่ห้อ = ลิงก์ค้นหาใน Shopee
+ */
+export const TEST_KITS: { what: string; kit: string; q: string }[] = [
+  { what: 'ความเค็ม', kit: 'เครื่องวัดความเค็มแบบส่อง (Refractometer) 0-100 ppt', q: 'refractometer วัดความเค็ม' },
+  { what: 'pH', kit: 'ชุดทดสอบ pH น้ำเค็ม หรือปากกาวัด pH', q: 'ชุดทดสอบ pH น้ำเค็ม' },
+  { what: 'อัลคาไลน์', kit: 'ชุดทดสอบอัลคาไลน์ (KH) น้ำเค็ม', q: 'ชุดทดสอบ อัลคาไลน์ น้ำเค็ม' },
+  { what: 'แคลเซียม + แมกนีเซียม', kit: 'MONITOR Ca/Mg Test Kit High Salinity (ตัวที่เราใช้)', q: 'MONITOR Ca/Mg test kit high salinity' },
+  { what: 'โพแทสเซียม', kit: 'ชุดทดสอบโพแทสเซียม (K) น้ำเค็ม', q: 'ชุดทดสอบ โพแทสเซียม น้ำเค็ม' },
+  { what: 'แอมโมเนีย', kit: 'ชุดทดสอบแอมโมเนีย (NH3/NH4)', q: 'ชุดทดสอบ แอมโมเนีย น้ำเค็ม' },
+  { what: 'ไนไตรท์', kit: 'ชุดทดสอบไนไตรท์ (NO2)', q: 'ชุดทดสอบ ไนไตรท์ น้ำเค็ม' },
+]
+export const kitSearchUrl = (q: string) => `https://shopee.co.th/search?keyword=${encodeURIComponent(q)}`
 
 export const STATUS_TEXT: Record<WaterStatus, string> = { LOW: 'ต่ำ', HIGH: 'สูง', OK: 'ปกติ', NA: 'ยังไม่ตั้งเกณฑ์' }
 
@@ -110,8 +143,8 @@ export function offText(p: WaterParam, value: number, status: WaterStatus): stri
   return `${shortName(p)} ${STATUS_TEXT[status]} (${fmtNum(value)}${p.unit ? ` ${p.unit}` : ''} · เกณฑ์ ${rangeText({ ...p, unit: '' })})`
 }
 
-/** ข้อที่ยังต้องทำ — "วัดซ้ำพรุ่งนี้" ไม่นับ (ไปอยู่ที่แจ้งเตือนแล้ว) */
-export const isPending = (a: Pick<WaterAdvice, 'done' | 'action'>) => !a.done && a.action !== 'RETEST'
+/** ข้อที่ยังต้องทำ — "วัดซ้ำพรุ่งนี้" เฉยๆ ไม่นับ (ไปอยู่ที่แจ้งเตือนแล้ว) · มีข้อความให้ทำก่อน = นับ */
+export const isPending = (a: Pick<WaterAdvice, 'done' | 'action' | 'note'>) => !a.done && (a.action !== 'RETEST' || retestWithTodo(a))
 
 // ── สีขวด (ฝาเข้ม + ฉลากโทนอ่อน) ──
 function mix(hex: string, to: number, t: number): string {

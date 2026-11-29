@@ -32,6 +32,7 @@ const shop: ShopInfo = {
   facebookUrl: null,
   lineOaUrl: null,
   graceDays: 3,
+  trialDays: 14,
 }
 
 const me: Me = {
@@ -57,6 +58,7 @@ const me: Me = {
     graceUntil: null,
     daysLeft: null,
     pendingSlips: 0,
+    trial: false,
   },
 }
 
@@ -121,10 +123,14 @@ export const mockApi: ApiClient = {
   billing: {
     shop: async () => ({ ...shop }),
     plans: async () => plans.map((p) => ({ ...p })),
-    me: async () => ({ access: { ...me.access }, slips: [], subscriptions: [] }),
+    me: async () => ({ access: { ...me.access }, slips: [], subscriptions: [], trial: { days: shop.trialDays, available: false } }),
     createSlip: async () => {
       await wait()
       throw new ApiError('เดโมส่งสลิปไม่ได้ สมัครใช้งานจริงได้ที่ระบบตัวจริง', 400)
+    },
+    startTrial: async () => {
+      await wait()
+      throw new ApiError('เดโมเปิดใช้อยู่แล้ว สมัครทดลองใช้ฟรีได้ที่ระบบตัวจริง', 400)
     },
   },
 

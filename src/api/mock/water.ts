@@ -1,14 +1,14 @@
 import { ApiError, type ApiClient } from '../contract'
 import type { AttentionItem, WaterAdvice, WaterLatest, WaterParam, WaterRule, WaterState, WaterStatus } from '../types'
-import { farmDb } from './farm'
+import { farmDb, systemHooks } from './farm'
 import { waterTested } from './reminders'
 import { addDays, atTime, startOfDay } from '@/lib/schedule'
-import { adviceLabel, doseFor, isPending, statusOf } from '@/lib/water'
+import { adviceLabel, doseFor, effectFor, isPending, statusOf } from '@/lib/water'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo: น้ำ — กติกาเดียวกับ backend services/water/* (แก้ที่หนึ่งต้องแก้อีกที่)
-//  ฟาร์มตัวอย่าง: วัดเป็น "หยด" (ตัวเลขจริงของฟาร์มเจ้าของระบบ) · วัดทุก ~4 วัน ย้อนหลัง 6 ครั้ง
-//  ครั้งล่าสุด (5 วันก่อน ตรงกับแจ้งเตือน "วัดค่าน้ำ" ที่เลยกำหนด) Mg ต่ำ → ต้องใส่แมกนีเซียม · K ไม่ได้วัด (ใช้ค่าเดิม)
+//  ฟาร์มตัวอย่าง: ระบบ 400 ลิตร ใช้ค่ามาตรฐาน (mg/L) เหมือนลูกค้าใหม่ · วัดทุก ~4 วัน ย้อนหลัง 6 ครั้ง
+//  ครั้งล่าสุด (5 วันก่อน ตรงกับแจ้งเตือน "วัดค่าน้ำ" ที่เลยกำหนด) อัลคาไลน์ต่ำ → ใส่เบกกิ้งโซดา 2.5 ช้อนแกง · K ไม่ได้วัด (ใช้ค่าเดิม)
 // ════════════════════════════════════════════════════════════════════
 
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms))
@@ -29,23 +29,78 @@ const wdb = {
   seeded: false,
 }
 
-// ⚠️ ต้องตรงกับ backend services/water/defaults.ts
-const DEFAULT_PARAMS = [
-  { key: 'PH', name: 'pH', unit: '', color: '#1976d2' },
-  { key: 'ALK', name: 'อัลคาไลน์', unit: '', color: '#6b7280' },
-  { key: 'MG', name: 'แมกนีเซียม', unit: '', color: '#8b5cf6' },
-  { key: 'CA', name: 'แคลเซียม', unit: '', color: '#6d28d9' },
-  { key: 'SAL', name: 'ความเค็ม', unit: 'ppt', color: '#0891b2' },
-  { key: 'NH3', name: 'แอมโมเนีย', unit: '', color: '#16a34a' },
-  { key: 'NO2', name: 'ไนไตรท์', unit: '', color: '#dc2626' },
-  { key: 'K', name: 'โพแทสเซียม', unit: '', color: '#fafafa' },
+// ⚠️ ต้องตรงกับ backend services/water/defaults.ts (ค่ามาตรฐาน mg/L · ที่มาอยู่ในไฟล์นั้น)
+const DEFAULT_PARAMS: { key: string; name: string; unit: string; color: string; min: number | null; max: number | null }[] = [
+  { key: 'PH', name: 'pH', unit: '', color: '#1976d2', min: 7.8, max: 8.2 },
+  { key: 'ALK', name: 'อัลคาไลน์', unit: 'mg/L', color: '#6b7280', min: 170, max: 240 },
+  { key: 'MG', name: 'แมกนีเซียม', unit: 'mg/L', color: '#8b5cf6', min: 1000, max: 1250 },
+  { key: 'CA', name: 'แคลเซียม', unit: 'mg/L', color: '#6d28d9', min: 320, max: 440 },
+  { key: 'SAL', name: 'ความเค็ม', unit: 'ppt', color: '#0891b2', min: 20, max: 25 },
+  { key: 'NH3', name: 'แอมโมเนีย', unit: 'mg/L', color: '#16a34a', min: null, max: 0.25 },
+  { key: 'NO2', name: 'ไนไตรท์', unit: 'mg/L', color: '#dc2626', min: null, max: 1 },
+  { key: 'K', name: 'โพแทสเซียม', unit: 'mg/L', color: '#fafafa', min: 220, max: 300 },
 ]
 const DEFAULT_SUBSTANCES = ['เบกกิ้งโซดา', 'แมกนีเซียม', 'แคลเซียม', 'โพแทสเซียม', 'เกลือ']
+type DRule = { key: string; when: 'LOW' | 'HIGH'; action: WaterRule['action']; substance?: string; amount?: number; doseUnit?: string; strength?: number; note: string | null }
+const DEFAULT_RULES: DRule[] = [
+  { key: 'PH', when: 'LOW', action: 'WARN', note: 'วัดอัลคาไลน์ต่อ ถ้าอัลคาไลน์ต่ำให้ใส่เบกกิ้งโซดา' },
+  { key: 'PH', when: 'HIGH', action: 'WARN', note: 'งดเบกกิ้งโซดา · เปลี่ยนน้ำ 10-20%' },
+  { key: 'ALK', when: 'LOW', action: 'DOSE', substance: 'เบกกิ้งโซดา', amount: 1, doseUnit: 'ช้อนแกง', strength: 13600, note: 'ละลายน้ำก่อนแล้วค่อยๆ เติม' },
+  { key: 'ALK', when: 'HIGH', action: 'WARN', note: 'งดเบกกิ้งโซดา รอให้ค่าลดลงเอง' },
+  { key: 'MG', when: 'LOW', action: 'DOSE', substance: 'แมกนีเซียม', amount: 1, doseUnit: 'ช้อนแกง', strength: 2222, note: null },
+  { key: 'MG', when: 'HIGH', action: 'WARN', note: 'งดเติมแมกนีเซียม' },
+  { key: 'CA', when: 'LOW', action: 'DOSE', substance: 'แคลเซียม', amount: 1, doseUnit: 'ช้อนแกง', strength: 5200, note: null },
+  { key: 'CA', when: 'HIGH', action: 'WARN', note: 'งดเติมแคลเซียม' },
+  { key: 'SAL', when: 'LOW', action: 'DOSE', substance: 'เกลือ', amount: 100, doseUnit: 'กรัม', strength: 100, note: 'ละลายในถังแยกก่อนแล้วค่อยๆ เติม' },
+  { key: 'SAL', when: 'HIGH', action: 'WARN', note: 'เติมน้ำจืด (น้ำระเหยทำให้เค็มขึ้น)' },
+  { key: 'NH3', when: 'HIGH', action: 'RETEST', note: 'งดอาหาร 1 มื้อ · เก็บเศษอาหารและปูตายออก · เปลี่ยนน้ำ 20-30% · เติมจุลินทรีย์' },
+  { key: 'NO2', when: 'HIGH', action: 'RETEST', note: 'ลดอาหาร · เปลี่ยนน้ำ 20-30% · เติมจุลินทรีย์' },
+  { key: 'K', when: 'LOW', action: 'DOSE', substance: 'โพแทสเซียม', amount: 1, doseUnit: 'ช้อนแกง', strength: 8390, note: null },
+  { key: 'K', when: 'HIGH', action: 'WARN', note: 'งดเติมโพแทสเซียม' },
+]
+const litersOf = (systemId: number) => farmDb.systems.find((s) => s.id === systemId)?.waterLiters ?? null
+
+/** เหมือน backend applyWaterDefaults: เกณฑ์ + หน่วย + กฎต่ำ/สูง ของ 8 ค่าเริ่มต้น (ค่าที่เพิ่มเองไม่แตะ) */
+function applyDefaults(systemId: number) {
+  for (const name of DEFAULT_SUBSTANCES) addSub(name)
+  DEFAULT_PARAMS.forEach((d, i) => {
+    const p = wdb.params.find((x) => x.systemId === systemId && x.key === d.key)
+    if (p) Object.assign(p, { unit: d.unit, min: d.min, max: d.max, active: true })
+    else wdb.params.push({ id: ++wdb.seq.param, systemId, ...d, active: true, sortOrder: i + 1 })
+  })
+  const ids = new Map(wdb.params.filter((p) => p.systemId === systemId && p.key).map((p) => [p.key!, p.id]))
+  const mine = new Set(ids.values())
+  wdb.rules = wdb.rules.filter((r) => !mine.has(r.paramId))
+  const liters = litersOf(systemId)
+  for (const r of DEFAULT_RULES) {
+    wdb.rules.push({
+      paramId: ids.get(r.key)!,
+      when: r.when,
+      action: r.action,
+      substanceId: r.substance ? (wdb.subs.find((x) => x.name === r.substance)?.id ?? null) : null,
+      amount: r.amount ?? null,
+      doseUnit: r.doseUnit ?? null,
+      effect: r.strength ? effectFor(r.strength, liters) : null,
+      note: r.note,
+      auto: true,
+    })
+  }
+}
 
 function ensure(systemId: number) {
   if (!wdb.subs.length) for (const name of DEFAULT_SUBSTANCES) wdb.subs.push({ id: ++wdb.seq.sub, name, active: true })
   if (wdb.params.some((p) => p.systemId === systemId)) return
-  DEFAULT_PARAMS.forEach((d, i) => wdb.params.push({ id: ++wdb.seq.param, systemId, ...d, min: null, max: null, active: true, sortOrder: i + 1 }))
+  applyDefaults(systemId)
+}
+
+// เหมือน backend recalcAutoDoses: เปลี่ยนลิตร → "ค่าจะขึ้น" ของกฎใส่สารมาตรฐานคิดใหม่ (กฎที่แก้เองไม่แตะ)
+systemHooks.litersChanged = (systemId, liters) => {
+  for (const r of wdb.rules) {
+    const p = wdb.params.find((x) => x.id === r.paramId)
+    if (!p || p.systemId !== systemId || !r.auto || r.action !== 'DOSE') continue
+    const d = DEFAULT_RULES.find((x) => x.key === p.key && x.when === r.when)
+    r.effect = d?.strength ? effectFor(d.strength, liters) : null
+  }
 }
 
 function seed() {
@@ -55,34 +110,17 @@ function seed() {
   if (!sysId) return
   ensure(sysId)
   const p = (k: string) => wdb.params.find((x) => x.systemId === sysId && x.key === k)!
-  const target = (k: string, min: number | null, max: number | null, unit?: string) => Object.assign(p(k), { min, max }, unit !== undefined ? { unit } : {})
-  target('PH', 7.8, 8.2)
-  target('ALK', 10, 16, 'หยด')
-  target('MG', 24, 30, 'หยด')
-  target('CA', 8, 10, 'หยด')
-  target('SAL', 20, 24)
-  target('NH3', null, 0.25, 'ppm')
-  target('NO2', null, 2, 'ppm')
-  target('K', 24, 29, 'หยด')
   const sub = (name: string) => wdb.subs.find((s) => s.name === name)!.id
-  const rule = (k: string, r: Omit<WaterRule, 'substanceId'> & { sub?: string }) =>
-    wdb.rules.push({ paramId: p(k).id, when: r.when, action: r.action, substanceId: r.sub ? sub(r.sub) : null, amount: r.amount, doseUnit: r.doseUnit, effect: r.effect, note: r.note })
-  rule('ALK', { when: 'LOW', action: 'DOSE', sub: 'เบกกิ้งโซดา', amount: 1, doseUnit: 'ช้อนแกง', effect: 2, note: null })
-  rule('MG', { when: 'LOW', action: 'DOSE', sub: 'แมกนีเซียม', amount: 1, doseUnit: 'ช้อนแกง', effect: 2, note: null })
-  rule('CA', { when: 'LOW', action: 'DOSE', sub: 'แคลเซียม', amount: 1, doseUnit: 'ช้อนชา', effect: 1, note: null })
-  rule('PH', { when: 'LOW', action: 'WARN', amount: null, doseUnit: null, effect: null, note: 'วัดอัลคาไลน์ต่อ' })
-  rule('NH3', { when: 'HIGH', action: 'WARN', amount: null, doseUnit: null, effect: null, note: 'เปลี่ยนน้ำ 30% แล้วใส่จุลินทรีย์' })
-  rule('NO2', { when: 'HIGH', action: 'RETEST', amount: null, doseUnit: null, effect: null, note: null })
 
-  // ผลวัดย้อนหลัง: เก่า → ใหม่ (Mg ค่อยๆ ลดจนหลุดเกณฑ์ครั้งล่าสุด)
+  // ผลวัดย้อนหลัง (mg/L): เก่า → ใหม่ · อัลคาไลน์ถูกใช้ไปเรื่อยๆ ต้องเติมเป็นระยะ · Mg/Ca ค่อยๆ ลด
   const today = startOfDay(new Date())
   const rows: [number, Record<string, number>][] = [
-    [-25, { PH: 8.0, ALK: 14, MG: 29, CA: 9.5, SAL: 22, NH3: 0, NO2: 0.5, K: 27 }],
-    [-21, { PH: 7.9, ALK: 12, MG: 28, CA: 9, SAL: 22, NH3: 0.1, NO2: 0.5, K: 27 }],
-    [-17, { PH: 7.9, ALK: 9, MG: 27, CA: 9, SAL: 23, NH3: 0, NO2: 1, K: 26 }],
-    [-13, { PH: 8.1, ALK: 15, MG: 26, CA: 8.5, SAL: 23, NH3: 0, NO2: 0.5, K: 26 }],
-    [-9, { PH: 8.0, ALK: 13, MG: 25, CA: 9, SAL: 22, NH3: 0.1, NO2: 0.5, K: 26 }],
-    [-5, { PH: 7.9, ALK: 11, MG: 22, CA: 9, SAL: 22, NH3: 0.1, NO2: 0.5 }],
+    [-25, { PH: 8.0, ALK: 230, MG: 1200, CA: 420, SAL: 22, NH3: 0, NO2: 0.2, K: 280 }],
+    [-21, { PH: 7.9, ALK: 205, MG: 1180, CA: 410, SAL: 22, NH3: 0.1, NO2: 0.3, K: 270 }],
+    [-17, { PH: 7.9, ALK: 165, MG: 1150, CA: 400, SAL: 23, NH3: 0, NO2: 0.5, K: 260 }],
+    [-13, { PH: 8.1, ALK: 235, MG: 1120, CA: 390, SAL: 23, NH3: 0, NO2: 0.3, K: 255 }],
+    [-9, { PH: 8.0, ALK: 200, MG: 1080, CA: 370, SAL: 22, NH3: 0.1, NO2: 0.3, K: 250 }],
+    [-5, { PH: 7.9, ALK: 160, MG: 1050, CA: 360, SAL: 22, NH3: 0.1, NO2: 0.4 }],
   ]
   for (const [day, vals] of rows) {
     wdb.tests.push({
@@ -95,7 +133,7 @@ function seed() {
   }
   // ครั้งที่อัลคาไลน์ต่ำ (17 วันก่อน) ใส่เบกกิ้งโซดาไปแล้ว
   const t17 = wdb.tests[2]
-  wdb.actions.push({ id: ++wdb.seq.action, systemId: sysId, testId: t17.id, paramId: p('ALK').id, substanceId: sub('เบกกิ้งโซดา'), amount: 3.5, unit: 'ช้อนแกง', label: 'ใส่เบกกิ้งโซดา 3.5 ช้อนแกง', at: atTime(addDays(today, -17), '10:00') })
+  wdb.actions.push({ id: ++wdb.seq.action, systemId: sysId, testId: t17.id, paramId: p('ALK').id, substanceId: sub('เบกกิ้งโซดา'), amount: 2, unit: 'ช้อนแกง', label: 'ใส่เบกกิ้งโซดา 2 ช้อนแกง · ละลายน้ำก่อนแล้วค่อยๆ เติม', at: atTime(addDays(today, -17), '10:00') })
 }
 
 function assertSystem(id: number) {
@@ -191,7 +229,7 @@ export function waterAttention(): AttentionItem[] {
     items.push({ key: 'water_targets_missing', level: 'setup', menu: 'water', target: 'water-targets', title: `${pre(missing.map((x) => x.name))}ยังไม่ได้ตั้งเกณฑ์ค่าน้ำ ${n} ค่า`, cta: 'ตั้งเกณฑ์', count: n, systemIds: missing.map((x) => x.id) })
   }
   if (noTest.length) {
-    items.push({ key: 'water_first_test', level: 'setup', menu: 'water', target: 'water-record', title: `${pre(noTest.map((x) => x.name))}ตั้งเกณฑ์แล้ว วัดค่าน้ำครั้งแรกเลย`, cta: 'บันทึกค่าน้ำ', systemIds: noTest.map((x) => x.id) })
+    items.push({ key: 'water_first_test', level: 'setup', menu: 'water', target: 'water-record', title: `${pre(noTest.map((x) => x.name))}มีเกณฑ์ค่าน้ำแล้ว วัดค่าน้ำครั้งแรกเลย`, cta: 'บันทึกค่าน้ำ', systemIds: noTest.map((x) => x.id) })
   }
   if (pending.length) {
     const n = pending.reduce((a, x) => a + x.n, 0)
@@ -356,6 +394,12 @@ export const mockWater: ApiClient['water'] = {
     }
     return state(input.systemId)
   },
+  resetDefaults: async (systemId) => {
+    await wait()
+    assertSystem(systemId)
+    applyDefaults(systemId)
+    return state(systemId)
+  },
   saveRule: async (paramId, when, input) => {
     await wait()
     findParam(paramId)
@@ -365,9 +409,9 @@ export const mockWater: ApiClient['water'] = {
       if (!substanceId) throw new ApiError('เลือกสารที่จะใส่', 400)
       if (!input.amount || input.amount <= 0) throw new ApiError('ใส่จำนวนที่ใส่ต่อครั้ง', 400)
       if (!input.doseUnit?.trim()) throw new ApiError('เลือกหน่วย', 400)
-      r = { when, action: 'DOSE', substanceId, amount: input.amount, doseUnit: input.doseUnit.trim(), effect: input.effect && input.effect > 0 ? input.effect : null, note: input.note?.trim() || null }
+      r = { when, action: 'DOSE', substanceId, amount: input.amount, doseUnit: input.doseUnit.trim(), effect: input.effect && input.effect > 0 ? input.effect : null, note: input.note?.trim() || null, auto: false }
     } else {
-      r = { when, action: input.action, substanceId: null, amount: null, doseUnit: null, effect: null, note: input.note?.trim() || null }
+      r = { when, action: input.action, substanceId: null, amount: null, doseUnit: null, effect: null, note: input.note?.trim() || null, auto: false }
     }
     wdb.rules = wdb.rules.filter((x) => !(x.paramId === paramId && x.when === when))
     wdb.rules.push({ ...r, paramId })
@@ -397,7 +441,8 @@ export const mockWater: ApiClient['water'] = {
       substanceId: a.substanceId,
       amount: a.action === 'DOSE' ? amount : null,
       unit: a.unit,
-      label: a.action ? adviceLabel({ ...a, amount }) : 'รับทราบแล้ว',
+      // วัดซ้ำ + ข้อความ: จดสิ่งที่ทำ (ข้อความ) ไม่ใช่ "… · วัดซ้ำพรุ่งนี้"
+      label: a.action === 'RETEST' && a.note ? a.note : a.action ? adviceLabel({ ...a, amount }) : 'รับทราบแล้ว',
       at: new Date(),
     })
   },

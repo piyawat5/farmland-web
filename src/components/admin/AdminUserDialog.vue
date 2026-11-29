@@ -221,7 +221,10 @@ const slipSeverity = { PENDING: 'warn', APPROVED: 'success', REJECTED: 'danger' 
         <p v-if="!detail.subscriptions.length" class="text-muted-color">ยังไม่เคยมีสิทธิ์</p>
         <div v-for="s in detail.subscriptions" :key="s.id" class="fd-row" :class="{ 'is-revoked': s.revokedAt }">
           <div class="flex-1">
-            <div class="font-medium">{{ s.plan?.name ?? 'สิทธิ์จากแอดมิน' }} <Tag :value="sourceLabel[s.source]" severity="secondary" class="ml-1" /></div>
+            <div class="font-medium">
+              {{ s.plan?.name ?? (s.source === 'TRIAL' && !s.grantedBy ? 'ลูกค้ากดทดลองใช้เอง' : 'สิทธิ์จากแอดมิน') }}
+              <Tag :value="sourceLabel[s.source]" severity="secondary" class="ml-1" />
+            </div>
             <div class="text-sm text-muted-color">
               {{ fmtDayShort(s.startsAt) }} → {{ s.expiresAt ? fmtDayShort(s.expiresAt) : 'ตลอดไป' }}
               <span v-if="s.revokedAt"> · ยกเลิกแล้ว</span>
