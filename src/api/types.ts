@@ -208,11 +208,24 @@ export interface CrabSystem {
   name: string
   layout: SystemLayout
   rows: number
+  /** ชั้นที่ยาวสุด (ชั้นไม่เท่ากัน = ค่ามากสุดของ rowCols) */
   cols: number
+  /** จำนวนกล่องแต่ละชั้น เช่น [9,8,8] (ชั้น A ก่อน · กล่องที่ขาดอยู่ด้านขวา · หน้า-หลังใช้ชุดเดียวกัน) · null = ทุกชั้นเท่ากัน */
+  rowCols: number[] | null
   sortOrder: number
   /** ปริมาณน้ำทั้งระบบ (ลิตร) — ใช้คำนวณจำนวนสารปรุงน้ำ · null = ยังไม่ได้ใส่ */
   waterLiters: number | null
   aliveCrabs: number
+}
+
+/** สร้าง/แก้ระบบปู */
+export interface SystemInput {
+  name: string
+  rows: number
+  cols: number
+  /** จำนวนกล่องแต่ละชั้น (ชั้นไม่เท่ากัน) · null = ทุกชั้นเท่ากัน */
+  rowCols?: number[] | null
+  waterLiters?: number | null
 }
 
 export interface CrabBox {

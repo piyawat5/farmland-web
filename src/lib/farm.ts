@@ -58,6 +58,28 @@ export const boxCode = (row: number, col: number) => `${rowLetter(row)}${col + 1
  */
 export const sideBoxCode = (side: BoxSide, rows: number, row: number, col: number) => boxCode(side === 'BACK' ? rows + row : row, col)
 
+/** ขนาดผัง: ทุกชั้นเท่ากัน (rows × cols) หรือแต่ละชั้นไม่เท่ากัน (rowCols เช่น [9,8,8] · กล่องที่ขาดอยู่ด้านขวา) */
+export interface GridShape {
+  rows: number
+  cols: number
+  rowCols: number[] | null
+}
+
+/**
+ * ทำให้เป็นรูปเดียวกันเสมอ (สำเนา backend system.service normShape — แก้คู่กัน)
+ * มี rowCols = rows/cols คิดจาก array (cols = ชั้นที่ยาวสุด) · ทุกชั้นเท่ากัน = rowCols null
+ */
+export function normShape(rows: number, cols: number, rowCols?: number[] | null): GridShape {
+  if (rowCols?.length) {
+    const max = Math.max(...rowCols)
+    return { rows: rowCols.length, cols: max, rowCols: rowCols.every((n) => n === max) ? null : [...rowCols] }
+  }
+  return { rows, cols, rowCols: null }
+}
+
+/** จำนวนกล่องในชั้นนั้น */
+export const colsOfRow = (s: GridShape, row: number) => s.rowCols?.[row] ?? s.cols
+
 /** "E12" → "E" */
 export const rowOfCode = (code: string) => code.replace(/\d+$/, '')
 

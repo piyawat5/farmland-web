@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/api'
-import type { CrabGrade, CrabSex, CrabSystem, CrabType, SystemGrid, SystemLayout } from '@/api/types'
+import type { CrabGrade, CrabSex, CrabSystem, CrabType, SystemGrid, SystemInput, SystemLayout } from '@/api/types'
 import { useAttentionStore } from './attention'
 
 // ════════════════════════════════════════════════════════════════════
@@ -88,7 +88,7 @@ export const useFarmStore = defineStore('farm', () => {
     await Promise.all([loadGrid(), loadSystems(), useAttentionStore().load()])
   }
 
-  async function createSystem(input: { name: string; layout: SystemLayout; rows: number; cols: number; waterLiters?: number | null }) {
+  async function createSystem(input: SystemInput & { layout: SystemLayout }) {
     const s = await api.systems.create(input)
     systems.value = [...systems.value, s]
     select(s.id)
@@ -96,7 +96,7 @@ export const useFarmStore = defineStore('farm', () => {
     return s
   }
 
-  async function updateSystem(id: number, input: { name?: string; rows?: number; cols?: number; waterLiters?: number | null }) {
+  async function updateSystem(id: number, input: Partial<SystemInput>) {
     await api.systems.update(id, input)
     await refresh()
   }

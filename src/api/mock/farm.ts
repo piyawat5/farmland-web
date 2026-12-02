@@ -17,7 +17,7 @@ import type {
   SaleStatus,
   SystemLayout,
 } from '../types'
-import { boxLabel, sideBoxCode, splitByWeight } from '@/lib/farm'
+import { boxLabel, colsOfRow, normShape, sideBoxCode, splitByWeight, type GridShape } from '@/lib/farm'
 import { ymd } from '@/lib/schedule'
 
 // ════════════════════════════════════════════════════════════════════
@@ -111,19 +111,20 @@ function candlePhoto(pct: number, seed: number): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
-function createBoxes(systemId: number, layout: SystemLayout, rows: number, cols: number) {
+/** เหมือน backend wantedBoxes: ชั้นไม่เท่ากัน = ชั้นนั้นมีกล่องตั้งแต่ซ้ายสุดเท่าจำนวนของชั้น · ด้านหลังใช้ชุดเดียวกับด้านหน้า */
+function createBoxes(systemId: number, layout: SystemLayout, shape: GridShape) {
   const sides: BoxSide[] = layout === 'CONDO_DOUBLE' ? ['FRONT', 'BACK'] : ['FRONT']
   for (const side of sides) {
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
+    for (let row = 0; row < shape.rows; row++) {
+      for (let col = 0; col < colsOfRow(shape, row); col++) {
         const old = db.boxes.find((b) => b.systemId === systemId && b.side === side && b.row === row && b.col === col)
         if (old) old.active = true
-        else db.boxes.push({ id: next('box'), systemId, side, row, col, code: sideBoxCode(side, rows, row, col), active: true })
+        else db.boxes.push({ id: next('box'), systemId, side, row, col, code: sideBoxCode(side, shape.rows, row, col), active: true })
       }
     }
   }
   // เหมือน backend: เปลี่ยนจำนวนชั้น → รหัสด้านหลังเลื่อนตาม (หน้า A-D หลัง E-H)
-  for (const b of db.boxes) if (b.systemId === systemId && b.side === 'BACK') b.code = sideBoxCode('BACK', rows, b.row, b.col)
+  for (const b of db.boxes) if (b.systemId === systemId && b.side === 'BACK') b.code = sideBoxCode('BACK', shape.rows, b.row, b.col)
 }
 
 /** เหมือน backend: ชื่อระบบซ้ำไม่ได้ */
@@ -136,9 +137,9 @@ export const systemHooks: { litersChanged?: (systemId: number, liters: number | 
 
 // ── ข้อมูลตั้งต้น ──
 function seed() {
-  const sys: MSystem = { id: next('system'), name: 'ระบบหน้าบ้าน', layout: 'CONDO_SINGLE', rows: 4, cols: 8, sortOrder: 1, waterLiters: 400 }
+  const sys: MSystem = { id: next('system'), name: 'ระบบหน้าบ้าน', layout: 'CONDO_SINGLE', rows: 4, cols: 8, rowCols: null, sortOrder: 1, waterLiters: 400 }
   db.systems.push(sys)
-  createBoxes(sys.id, sys.layout, sys.rows, sys.cols)
+  createBoxes(sys.id, sys.layout, sys)
   const s1: Contact = { id: next('contact'), type: 'SELLER', name: 'พี่หนึ่ง ตลาดมหาชัย', phone: '081-234-5678', note: null }
   const s2: Contact = { id: next('contact'), type: 'SELLER', name: 'ป้าศรี แพปู', phone: null, note: null }
   db.contacts.push(s1, s2)
@@ -395,25 +396,29 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs'
       await wait()
       assertNameFree(input.name.trim())
       if (input.waterLiters != null && (input.waterLiters < 10 || input.waterLiters > 100_000)) throw new ApiError('น้ำในระบบต้องอยู่ระหว่าง 10-100,000 ลิตร', 400)
-      const s: MSystem = { id: next('system'), name: input.name.trim(), layout: input.layout, rows: input.rows, cols: input.cols, sortOrder: db.systems.length + 1, waterLiters: input.waterLiters ?? null }
+      const shape = normShape(input.rows, input.cols, input.rowCols)
+      const s: MSystem = { id: next('system'), name: input.name.trim(), layout: input.layout, ...shape, sortOrder: db.systems.length + 1, waterLiters: input.waterLiters ?? null }
       db.systems.push(s)
-      createBoxes(s.id, s.layout, s.rows, s.cols)
+      createBoxes(s.id, s.layout, shape)
       return clone({ ...s, aliveCrabs: 0 })
     },
     update: async (id, input) => {
       await wait()
       const s = findSystem(id)
       if (input.name?.trim()) assertNameFree(input.name.trim(), id)
+      // เหมือน backend: ส่ง rowCols = ตั้งทีละชั้น · null = ทุกชั้นเท่ากัน · ไม่ส่ง + rows/cols เท่าเดิม = คงผังเดิม
       const rows = input.rows ?? s.rows
       const cols = input.cols ?? s.cols
-      const leaving = db.boxes.filter((b) => b.systemId === id && b.active && (b.row >= rows || b.col >= cols))
+      const shape: GridShape =
+        input.rowCols !== undefined ? normShape(rows, cols, input.rowCols) : rows === s.rows && cols === s.cols ? { rows, cols, rowCols: s.rowCols } : normShape(rows, cols)
+      const leaving = db.boxes.filter((b) => b.systemId === id && b.active && (b.row >= shape.rows || b.col >= colsOfRow(shape, b.row)))
       const busy = leaving.filter((b) => db.crabs.some((c) => c.boxId === b.id && c.status === 'ALIVE' && !c.deleted))
       if (busy.length) throw new ApiError(`ย่อผังไม่ได้ กล่อง ${[...new Set(busy.map((b) => b.code))].join(', ')} ยังมีปูอยู่ ย้ายปูออกก่อน`, 400)
       leaving.forEach((b) => (b.active = false))
-      createBoxes(id, s.layout, rows, cols)
+      createBoxes(id, s.layout, shape)
       if (input.waterLiters != null && (input.waterLiters < 10 || input.waterLiters > 100_000)) throw new ApiError('น้ำในระบบต้องอยู่ระหว่าง 10-100,000 ลิตร', 400)
       const litersChanged = input.waterLiters !== undefined && input.waterLiters !== s.waterLiters
-      Object.assign(s, { name: input.name?.trim() || s.name, rows, cols }, input.waterLiters !== undefined ? { waterLiters: input.waterLiters } : {})
+      Object.assign(s, { name: input.name?.trim() || s.name, ...shape }, input.waterLiters !== undefined ? { waterLiters: input.waterLiters } : {})
       if (litersChanged) systemHooks.litersChanged?.(id, s.waterLiters)
       return clone(s)
     },

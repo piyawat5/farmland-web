@@ -12,6 +12,8 @@ import LayoutIcon from './LayoutIcon.vue'
 //  สร้าง/แก้ระบบปู (ข้อ 4.6.14) — เลือกแบบจากรูป → ตั้งชื่อ + ชั้น × ช่อง
 //  แบบระบบเปลี่ยนทีหลังไม่ได้ (ผังกล่องผูกกับแบบ) · ขยาย/ย่อผังได้
 //  ปริมาณน้ำ (ลิตร) = ใช้คำนวณจำนวนสารปรุงน้ำในค่ามาตรฐาน · สร้างใหม่ต้องใส่ (ประมาณก็ได้)
+//  แต่ละชั้นไม่เท่ากัน (ลูกค้าขอ 2026-12-02: ชั้นบน 9 ชั้นสอง 8 ชั้นสาม 8) → ติ๊กแล้วใส่จำนวนทีละชั้น
+//   กล่องที่ขาดอยู่ด้านขวาของชั้น · หน้า-หลัง: ด้านหลังใช้จำนวนเดียวกับด้านหน้า
 // ════════════════════════════════════════════════════════════════════
 
 const visible = defineModel<boolean>('visible', { required: true })
@@ -28,6 +30,9 @@ const rows = ref<number | null>(4)
 const cols = ref<number | null>(8)
 const liters = ref<number | null>(null)
 const saving = ref(false)
+/** แต่ละชั้นมีกล่องไม่เท่ากัน → rowCols[i] = จำนวนกล่องของชั้น i (A ก่อน) */
+const uneven = ref(false)
+const rowCols = ref<(number | null)[]>([])
 
 watch(visible, (open) => {
   if (!open) return
@@ -38,27 +43,45 @@ watch(visible, (open) => {
     rows.value = props.edit.rows
     cols.value = props.edit.cols
     liters.value = props.edit.waterLiters
+    uneven.value = !!props.edit.rowCols?.length
+    rowCols.value = props.edit.rowCols?.length ? [...props.edit.rowCols] : []
   } else {
     step.value = 'layout'
     name.value = farm.systems.length ? `ระบบปู ${farm.systems.length + 1}` : 'ระบบปู 1'
     rows.value = 4
     cols.value = 8
     liters.value = null
+    uneven.value = false
+    rowCols.value = []
   }
 })
 
+// ติ๊ก "ไม่เท่ากัน" → เริ่มจากจำนวนเดิมทุกชั้น · เปลี่ยนจำนวนชั้น → เพิ่ม/ตัดช่องท้ายตาม (ชั้นใหม่ใช้จำนวนของชั้นล่างสุดเดิม)
+watch(uneven, (on) => {
+  if (on && rowCols.value.length !== (rows.value ?? 0)) rowCols.value = Array.from({ length: rows.value ?? 0 }, () => cols.value ?? 1)
+  if (!on && rowCols.value.length) cols.value = Math.max(...rowCols.value.map((n) => n ?? 0)) || cols.value
+})
+watch(rows, (n) => {
+  if (!uneven.value || !n) return
+  const a = rowCols.value
+  rowCols.value = n > a.length ? [...a, ...Array.from({ length: n - a.length }, () => a[a.length - 1] ?? cols.value ?? 1)] : a.slice(0, n)
+})
+const rowColsOk = computed(() => !uneven.value || (rowCols.value.length > 0 && rowCols.value.every((n) => n != null && n >= 1 && n <= 60)))
+
 const isBasket = computed(() => layout.value === 'BASKET')
 const sides = computed(() => (layout.value === 'CONDO_DOUBLE' ? 2 : 1))
-const total = computed(() => (rows.value ?? 0) * (cols.value ?? 0) * sides.value)
+const perSide = computed(() => (uneven.value ? rowCols.value.reduce<number>((s, n) => s + (n ?? 0), 0) : (rows.value ?? 0) * (cols.value ?? 0)))
+const total = computed(() => perSide.value * sides.value)
 const rowWord = computed(() => (isBasket.value ? 'แถว' : 'ชั้น'))
 // ตัวอย่างรหัสด้านหลัง (หน้า 4 ชั้น A-D → หลัง E-H)
 const rowEnd = computed(() => rowLetter(Math.max(0, (rows.value ?? 1) - 1)))
 const backStart = computed(() => rowLetter(rows.value ?? 1))
 const backEnd = computed(() => rowLetter(Math.max(0, (rows.value ?? 1) * 2 - 1)))
 const colWord = computed(() => (isBasket.value ? 'ตะกร้าต่อแถว' : 'กล่องต่อชั้น'))
+const boxWord = computed(() => (isBasket.value ? 'ตะกร้า' : 'กล่อง'))
 /** สร้างใหม่ต้องใส่ลิตร (คำนวณสารปรุงน้ำ) · แก้ระบบเก่าเว้นว่างได้ */
 const litersOk = computed(() => (liters.value != null ? liters.value >= 10 && liters.value <= 100_000 : !!props.edit))
-const canSave = computed(() => !!name.value.trim() && !!rows.value && !!cols.value && litersOk.value)
+const canSave = computed(() => !!name.value.trim() && !!rows.value && (uneven.value ? rowColsOk.value : !!cols.value) && litersOk.value)
 
 function chooseLayout(l: SystemLayout) {
   layout.value = l
@@ -67,14 +90,17 @@ function chooseLayout(l: SystemLayout) {
 
 async function save() {
   // กันกดซ้ำ (เจอจริง: ได้ "ระบบปู 1" 2 ระบบในมิลลิวินาทีเดียวกัน → แจ้งเตือนขึ้นซ้ำทุกเรื่อง)
-  if (saving.value || !canSave.value || !rows.value || !cols.value) return
+  if (saving.value || !canSave.value || !rows.value) return
+  // ไม่เท่ากัน → ส่งจำนวนทีละชั้น (backend คิด rows/cols จาก array · ทุกชั้นเท่ากันพอดี = เก็บเป็นแบบเท่ากัน) · null = ทุกชั้นเท่ากัน
+  const list = uneven.value ? rowCols.value.map((n) => n ?? 1) : null
+  const size = { rows: list ? list.length : rows.value, cols: list ? Math.max(...list) : (cols.value ?? 1), rowCols: list }
   saving.value = true
   try {
     if (props.edit) {
-      await farm.updateSystem(props.edit.id, { name: name.value, rows: rows.value, cols: cols.value, waterLiters: liters.value })
+      await farm.updateSystem(props.edit.id, { name: name.value, ...size, waterLiters: liters.value })
       toast.add({ severity: 'success', summary: 'บันทึกแล้ว', life: 2500 })
     } else {
-      await farm.createSystem({ name: name.value, layout: layout.value, rows: rows.value, cols: cols.value, waterLiters: liters.value })
+      await farm.createSystem({ name: name.value, layout: layout.value, ...size, waterLiters: liters.value })
       toast.add({ severity: 'success', summary: 'สร้างระบบปูแล้ว 🎉', detail: 'ต่อไปกด "รับปูเข้า" เพื่อใส่ปูล็อตแรก', life: 5000 })
     }
     visible.value = false
@@ -151,10 +177,35 @@ function remove() {
           <span class="font-medium">จำนวน{{ rowWord }}</span>
           <InputNumber v-model="rows" :min="1" :max="30" :max-fraction-digits="0" show-buttons button-layout="horizontal" input-class="w-full text-center" />
         </label>
-        <label class="flex flex-col gap-1">
+        <label v-if="!uneven" class="flex flex-col gap-1">
           <span class="font-medium">{{ colWord }}</span>
           <InputNumber v-model="cols" :min="1" :max="60" :max-fraction-digits="0" show-buttons button-layout="horizontal" input-class="w-full text-center" />
         </label>
+      </div>
+
+      <label class="flex items-center gap-2 cursor-pointer" data-tour="system-uneven">
+        <Checkbox v-model="uneven" binary />
+        <span>แต่ละ{{ rowWord }}มี{{ boxWord }}ไม่เท่ากัน <span class="text-sm text-muted-color">(เช่น {{ rowWord }}บน 9 {{ rowWord }}ล่าง 8)</span></span>
+      </label>
+      <div v-if="uneven" class="flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-3">
+          <label v-for="(_, i) in rowCols" :key="i" class="flex flex-col gap-1">
+            <span class="font-medium">{{ rowWord }} {{ rowLetter(i) }}<span v-if="i === 0" class="text-sm text-muted-color"> ({{ isBasket ? 'แถวแรก' : 'บนสุด' }})</span></span>
+            <InputNumber
+              v-model="rowCols[i]"
+              :min="1"
+              :max="60"
+              :max-fraction-digits="0"
+              show-buttons
+              button-layout="horizontal"
+              :suffix="` ${boxWord}`"
+              input-class="w-full text-center"
+            />
+          </label>
+        </div>
+        <small class="text-muted-color">
+          {{ boxWord }}ที่ขาดจะอยู่ด้านขวาของ{{ rowWord }} (รหัสเริ่มจากเลข 1 ซ้ายสุดเหมือนเดิม)<template v-if="sides === 2"> · ด้านหลังใช้จำนวนเดียวกับด้านหน้า</template>
+        </small>
       </div>
 
       <div class="fd-total">

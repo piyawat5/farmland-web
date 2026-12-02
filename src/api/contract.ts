@@ -70,6 +70,7 @@ import type {
   LotSummary,
   NewLotInput,
   SystemGrid,
+  SystemInput,
   SystemLayout,
   UpdateCrabInput,
   Me,
@@ -140,9 +141,10 @@ export interface ApiClient {
   systems: {
     list(): Promise<CrabSystem[]>
     /** waterLiters = ปริมาณน้ำทั้งระบบ → ระบบใส่ค่าน้ำมาตรฐาน + คำนวณจำนวนสารปรุงน้ำให้ */
-    create(input: { name: string; layout: SystemLayout; rows: number; cols: number; waterLiters?: number | null }): Promise<CrabSystem>
-    /** เปลี่ยน waterLiters = จำนวนสารในกฎมาตรฐานคิดใหม่ */
-    update(id: number, input: { name?: string; rows?: number; cols?: number; waterLiters?: number | null }): Promise<Omit<CrabSystem, 'aliveCrabs'>>
+    /** rowCols = จำนวนกล่องแต่ละชั้น (ชั้นไม่เท่ากัน) · null/ไม่ส่ง = ทุกชั้น cols กล่อง */
+    create(input: SystemInput & { layout: SystemLayout }): Promise<CrabSystem>
+    /** เปลี่ยน waterLiters = จำนวนสารในกฎมาตรฐานคิดใหม่ · rowCols null = กลับเป็นทุกชั้นเท่ากัน */
+    update(id: number, input: Partial<SystemInput>): Promise<Omit<CrabSystem, 'aliveCrabs'>>
     remove(id: number): Promise<void>
     grid(id: number): Promise<SystemGrid>
   }
