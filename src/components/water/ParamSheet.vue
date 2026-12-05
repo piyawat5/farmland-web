@@ -7,7 +7,7 @@ import ComboSelect from '@/components/ComboSelect.vue'
 import Sparkline from './Sparkline.vue'
 import WaterBottle from './WaterBottle.vue'
 import { fmtDayLong, relDay } from '@/lib/date'
-import { BOTTLE_COLORS, DOSE_UNITS, PARAM_UNITS, adviceLabel, doseFor, fmtNum } from '@/lib/water'
+import { BOTTLE_COLORS, DOSE_UNITS, PARAM_UNITS, adviceLabel, ammoniaNote, doseFor, fmtNum, isMgL } from '@/lib/water'
 import { useFarmStore } from '@/stores/farm'
 
 // ════════════════════════════════════════════════════════════════════
@@ -67,6 +67,8 @@ watch(visible, (v) => {
 
 const threshold = (s: Side) => (s.when === 'LOW' ? min.value : max.value)
 const latest = computed(() => props.state.latest.find((l) => l.paramId === props.paramId) ?? null)
+/** ค่าน้ำแบบใหม่: แอมโมเนีย (mg/L) เทียบเกณฑ์หลังคิดตาม pH แล้ว → บอกใต้ประโยคกฎ */
+const ammoniaRule = computed(() => !!props.state.v2 && param.value?.key === 'NH3' && isMgL(unit.value ?? ''))
 
 /** กฎเดิมของด้านนั้น (ไว้เทียบว่าแก้ไหม — ไม่แก้ = ไม่บันทึกซ้ำ กฎมาตรฐานจะได้คิดตามลิตรต่อ) */
 const original = (when: WaterWhen) => param.value?.rules.find((r) => r.when === when) ?? null
@@ -208,6 +210,11 @@ const shownName = computed(() => name.value.trim() || 'ค่านี้')
         <span>หน่วย</span>
         <ComboSelect v-model="unit" :options="PARAM_UNITS" placeholder="เช่น หยด" class="flex-1" />
       </label>
+
+      <p v-if="ammoniaRule" class="fd-ammonia m-0">
+        <i class="pi pi-info-circle" /> แอมโมเนียเทียบเกณฑ์หลังคิดตาม pH และอุณหภูมิของการวัดครั้งเดียวกันแล้ว (pH สูง = เป็นพิษขึ้น) · ไม่ได้วัด pH คิดที่ 8.0
+        <template v-if="latest?.ammonia"><br />ล่าสุด: {{ ammoniaNote(latest.ammonia) }}</template>
+      </p>
 
       <!-- ประโยคกฎ: ต่ำ / สูง -->
       <div v-for="s in sides" :key="s.when" class="fd-rule" :class="{ 'is-set': !!s.action }">
@@ -368,5 +375,11 @@ const shownName = computed(() => name.value.trim() || 'ค่านี้')
     color: #16a34a;
     margin-right: 0.2rem;
   }
+}
+.fd-ammonia {
+  font-size: 0.88rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, #16a34a 9%, transparent);
 }
 </style>

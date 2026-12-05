@@ -6,7 +6,7 @@ import { api, errorMessage } from '@/api'
 import type { WaterState } from '@/api/types'
 import ComboSelect from '@/components/ComboSelect.vue'
 import WaterBottle from './WaterBottle.vue'
-import { PARAM_UNITS, TARGET_HINT } from '@/lib/water'
+import { PARAM_UNITS, targetHint } from '@/lib/water'
 
 // ════════════════════════════════════════════════════════════════════
 //  ตั้งเกณฑ์ค่าน้ำทีเดียวทุกค่า (ครั้งแรก · ⚠ water_targets_missing)
@@ -29,13 +29,17 @@ watch(visible, (v) => {
   if (v) rows.value = props.state.params.map((p) => ({ id: p.id, key: p.key, name: p.name, color: p.color, min: p.min, max: p.max, unit: p.unit, active: p.active }))
 })
 
+/** ค่ามาตรฐาน (ตัวอย่างจางๆ ในช่องว่าง) · ค่าน้ำแบบใหม่ = เกณฑ์ใหม่ + อุณหภูมิ */
+const hint = computed(() => targetHint(!!props.state.v2))
+const coreCount = computed(() => (props.state.v2 ? 9 : 8))
+
 const bad = (r: Row) => r.active && r.min != null && r.max != null && r.min > r.max
 const missing = computed(() => rows.value.filter((r) => r.active && r.min == null && r.max == null).length)
 
 function useDefaults() {
   confirm.require({
     header: 'ใช้ค่ามาตรฐาน?',
-    message: 'เกณฑ์และสิ่งที่ต้องทำเมื่อค่าต่ำ/สูง ของ 8 ค่าหลักจะเปลี่ยนเป็นค่ามาตรฐาน (หน่วย mg/L) · ค่าที่เพิ่มเองไม่เปลี่ยน · ผลวัดเดิมจะถูกเทียบกับเกณฑ์ใหม่',
+    message: `เกณฑ์และสิ่งที่ต้องทำเมื่อค่าต่ำ/สูง ของ ${coreCount.value} ค่าหลักจะเปลี่ยนเป็นค่ามาตรฐาน (หน่วย mg/L) · ค่าที่เพิ่มเองไม่เปลี่ยน · ผลวัดเดิมจะถูกเทียบกับเกณฑ์ใหม่`,
     acceptLabel: 'ใช้ค่ามาตรฐาน',
     rejectLabel: 'ไม่',
     accept: async () => {
@@ -94,12 +98,12 @@ async function save() {
         <div v-if="r.active" class="fd-trow-fields">
           <label class="fd-tfield">
             <span>ต่ำสุด</span>
-            <InputNumber v-model="r.min" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && TARGET_HINT[r.key]?.min) || '-'" input-class="w-full" />
+            <InputNumber v-model="r.min" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && hint[r.key]?.min) || '-'" input-class="w-full" />
           </label>
           <span class="fd-tdash">-</span>
           <label class="fd-tfield">
             <span>สูงสุด</span>
-            <InputNumber v-model="r.max" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && TARGET_HINT[r.key]?.max) || '-'" input-class="w-full" />
+            <InputNumber v-model="r.max" :min-fraction-digits="0" :max-fraction-digits="3" :use-grouping="false" locale="en-US" inputmode="decimal" :placeholder="(r.key && hint[r.key]?.max) || '-'" input-class="w-full" />
           </label>
           <label class="fd-tfield fd-tunit">
             <span>หน่วย</span>

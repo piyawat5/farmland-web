@@ -3,8 +3,9 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import QRCode from 'qrcode'
 import { api, errorMessage } from '@/api'
-import type { ShopSettings } from '@/api/types'
+import type { FeatureMode, FeatureRow, ShopSettings } from '@/api/types'
 import { promptPayPayload } from '@/lib/promptpay'
+import { useAuthStore } from '@/stores/auth'
 
 // ตั้งค่าร้าน: พร้อมเพย์ + ช่องทางติดต่อ (โชว์บนหน้ารอเปิดใช้งาน และหน้านโยบาย)
 const toast = useToast()
@@ -23,9 +24,34 @@ const form = reactive<ShopSettings>({
 })
 const qr = ref('')
 
+// ── ของใหม่ (เปิดให้แอดมินลองก่อน → ทุกคน) · docs/beginner-plan.md ข้อ 9 ──
+const auth = useAuthStore()
+const features = ref<FeatureRow[]>([])
+const featureBusy = ref<string | null>(null)
+const MODE_OPTIONS: { value: FeatureMode; label: string }[] = [
+  { value: 'off', label: 'ปิด' },
+  { value: 'admin', label: 'แอดมินเท่านั้น' },
+  { value: 'all', label: 'ทุกคน' },
+]
+async function setMode(f: FeatureRow, mode: FeatureMode | null) {
+  if (!mode || mode === f.mode || featureBusy.value) return
+  featureBusy.value = f.key
+  try {
+    features.value = await api.admin.updateFeatures({ [f.key]: mode })
+    await auth.fetchMe() // ของตัวเองเปลี่ยนตามทันที (คนอื่นภายใน 30 วิ + ตอนเปิดแอปใหม่)
+    toast.add({ severity: 'success', summary: mode === 'all' ? 'เปิดให้ทุกคนแล้ว' : mode === 'admin' ? 'เปิดให้แอดมินเท่านั้น' : 'ปิดแล้ว', life: 2500 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
+  } finally {
+    featureBusy.value = null
+  }
+}
+
 onMounted(async () => {
   try {
-    Object.assign(form, await api.admin.settings())
+    const [st, fs] = await Promise.all([api.admin.settings(), api.admin.features()])
+    Object.assign(form, st)
+    features.value = fs
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
   } finally {
@@ -133,6 +159,27 @@ async function save() {
 
       <div>
         <Button label="บันทึก" icon="pi pi-save" :loading="saving" @click="save" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ของใหม่: เปิดให้แอดมินลองบนเว็บจริงก่อน แล้วค่อยเปิดให้ทุกคน -->
+  <div v-if="features.length" class="card mt-4">
+    <h2 class="text-lg font-semibold m-0">ของใหม่ (ลองก่อนเปิดให้ลูกค้า)</h2>
+    <p class="text-muted-color mt-1 mb-4">ของใหม่เริ่มที่ "แอดมินเท่านั้น" ลองกับฟาร์มของคุณบนเว็บจริงก่อน พอใจแล้วเปลี่ยนเป็น "ทุกคน" · มีผลกับลูกค้าภายใน 30 วินาที</p>
+    <div class="flex flex-col gap-4 max-w-2xl">
+      <div v-for="f in features" :key="f.key" class="flex flex-col gap-2">
+        <span>{{ f.label }}</span>
+        <SelectButton
+          :model-value="f.mode"
+          :options="MODE_OPTIONS"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+          :disabled="!!featureBusy"
+          :aria-label="f.label"
+          @update:model-value="(m: FeatureMode) => setMode(f, m)"
+        />
       </div>
     </div>
   </div>

@@ -1,14 +1,15 @@
 import { ApiError, type ApiClient } from '../contract'
-import type { AttentionItem, WaterAdvice, WaterLatest, WaterParam, WaterRule, WaterState, WaterStatus } from '../types'
+import type { AttentionItem, WaterAdvice, WaterLatest, WaterParam, WaterRule, WaterState } from '../types'
 import { farmDb, systemHooks } from './farm'
 import { waterTested } from './reminders'
 import { addDays, atTime, startOfDay } from '@/lib/schedule'
-import { adviceLabel, doseFor, effectFor, isPending, statusOf } from '@/lib/water'
+import { adviceLabel, assess, doseFor, effectFor, isPending, type ParamLite } from '@/lib/water'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo: น้ำ — กติกาเดียวกับ backend services/water/* (แก้ที่หนึ่งต้องแก้อีกที่)
 //  ฟาร์มตัวอย่าง: ระบบ 400 ลิตร ใช้ค่ามาตรฐาน (mg/L) เหมือนลูกค้าใหม่ · วัดทุก ~4 วัน ย้อนหลัง 6 ครั้ง
 //  ครั้งล่าสุด (5 วันก่อน ตรงกับแจ้งเตือน "วัดค่าน้ำ" ที่เลยกำหนด) อัลคาไลน์ต่ำ → ใส่เบกกิ้งโซดา 2.5 ช้อนแกง · K ไม่ได้วัด (ใช้ค่าเดิม)
+//  เดโมใช้ค่าน้ำแบบใหม่เสมอ (L2 · me.features เปิดทุกอย่าง): 9 ค่า รวมอุณหภูมิ · แอมโมเนียครั้งล่าสุด "เฝ้าดู"
 // ════════════════════════════════════════════════════════════════════
 
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms))
@@ -29,20 +30,28 @@ const wdb = {
   seeded: false,
 }
 
-// ⚠️ ต้องตรงกับ backend services/water/defaults.ts (ค่ามาตรฐาน mg/L · ที่มาอยู่ในไฟล์นั้น)
-const DEFAULT_PARAMS: { key: string; name: string; unit: string; color: string; min: number | null; max: number | null }[] = [
-  { key: 'PH', name: 'pH', unit: '', color: '#1976d2', min: 7.8, max: 8.2 },
-  { key: 'ALK', name: 'อัลคาไลน์', unit: 'mg/L', color: '#6b7280', min: 170, max: 240 },
-  { key: 'MG', name: 'แมกนีเซียม', unit: 'mg/L', color: '#8b5cf6', min: 1000, max: 1250 },
-  { key: 'CA', name: 'แคลเซียม', unit: 'mg/L', color: '#6d28d9', min: 320, max: 440 },
-  { key: 'SAL', name: 'ความเค็ม', unit: 'ppt', color: '#0891b2', min: 20, max: 25 },
-  { key: 'NH3', name: 'แอมโมเนีย', unit: 'mg/L', color: '#16a34a', min: null, max: 0.25 },
-  { key: 'NO2', name: 'ไนไตรท์', unit: 'mg/L', color: '#dc2626', min: null, max: 1 },
-  { key: 'K', name: 'โพแทสเซียม', unit: 'mg/L', color: '#fafafa', min: 220, max: 300 },
+// ⚠️ ต้องตรงกับ backend services/water/defaults.ts (ค่ามาตรฐาน mg/L · ที่มาอยู่ในไฟล์นั้น) · เดโม = ค่าน้ำแบบใหม่ (PARAMS_V2)
+const DEFAULT_PARAMS: { key: string; name: string; unit: string; color: string; min: number | null; max: number | null; sortOrder: number }[] = [
+  { key: 'TEMP', name: 'อุณหภูมิ', unit: '°C', color: '#ea580c', min: 26, max: 32, sortOrder: 0 },
+  { key: 'PH', name: 'pH', unit: '', color: '#1976d2', min: 7.7, max: 8.3, sortOrder: 1 },
+  { key: 'ALK', name: 'อัลคาไลน์', unit: 'mg/L', color: '#6b7280', min: 170, max: 240, sortOrder: 2 },
+  { key: 'MG', name: 'แมกนีเซียม', unit: 'mg/L', color: '#8b5cf6', min: 1000, max: 1250, sortOrder: 3 },
+  { key: 'CA', name: 'แคลเซียม', unit: 'mg/L', color: '#6d28d9', min: 320, max: 440, sortOrder: 4 },
+  { key: 'SAL', name: 'ความเค็ม', unit: 'ppt', color: '#0891b2', min: 20, max: 25, sortOrder: 5 },
+  { key: 'NH3', name: 'แอมโมเนีย', unit: 'mg/L', color: '#16a34a', min: null, max: 0.5, sortOrder: 6 },
+  { key: 'NO2', name: 'ไนไตรท์', unit: 'mg/L', color: '#dc2626', min: null, max: 1, sortOrder: 7 },
+  { key: 'K', name: 'โพแทสเซียม', unit: 'mg/L', color: '#fafafa', min: 220, max: 300, sortOrder: 8 },
 ]
 const DEFAULT_SUBSTANCES = ['เบกกิ้งโซดา', 'แมกนีเซียม', 'แคลเซียม', 'โพแทสเซียม', 'เกลือ']
 type DRule = { key: string; when: 'LOW' | 'HIGH'; action: WaterRule['action']; substance?: string; amount?: number; doseUnit?: string; strength?: number; note: string | null }
 const DEFAULT_RULES: DRule[] = [
+  { key: 'TEMP', when: 'LOW', action: 'WARN', note: 'ปูกินน้อยลง ลดอาหาร · กันลมเย็น/ห่อถัง · ใช้ฮีตเตอร์ตู้ปลาถ้าหนาวนาน' },
+  {
+    key: 'TEMP',
+    when: 'HIGH',
+    action: 'WARN',
+    note: 'เปิดปั๊มลมเพิ่ม (น้ำร้อนออกซิเจนน้อย แอมโมเนียเป็นพิษขึ้น) · บังแดด/ระบายห้อง · เติมน้ำเย็นทีละน้อย ไม่ให้เปลี่ยนเกิน 2 °C ในครั้งเดียว',
+  },
   { key: 'PH', when: 'LOW', action: 'WARN', note: 'วัดอัลคาไลน์ต่อ ถ้าอัลคาไลน์ต่ำให้ใส่เบกกิ้งโซดา' },
   { key: 'PH', when: 'HIGH', action: 'WARN', note: 'งดเบกกิ้งโซดา · เปลี่ยนน้ำ 10-20%' },
   { key: 'ALK', when: 'LOW', action: 'DOSE', substance: 'เบกกิ้งโซดา', amount: 1, doseUnit: 'ช้อนแกง', strength: 13600, note: 'ละลายน้ำก่อนแล้วค่อยๆ เติม' },
@@ -63,10 +72,10 @@ const litersOf = (systemId: number) => farmDb.systems.find((s) => s.id === syste
 /** เหมือน backend applyWaterDefaults: เกณฑ์ + หน่วย + กฎต่ำ/สูง ของ 8 ค่าเริ่มต้น (ค่าที่เพิ่มเองไม่แตะ) */
 function applyDefaults(systemId: number) {
   for (const name of DEFAULT_SUBSTANCES) addSub(name)
-  DEFAULT_PARAMS.forEach((d, i) => {
+  DEFAULT_PARAMS.forEach((d) => {
     const p = wdb.params.find((x) => x.systemId === systemId && x.key === d.key)
     if (p) Object.assign(p, { unit: d.unit, min: d.min, max: d.max, active: true })
-    else wdb.params.push({ id: ++wdb.seq.param, systemId, ...d, active: true, sortOrder: i + 1 })
+    else wdb.params.push({ id: ++wdb.seq.param, systemId, ...d, active: true })
   })
   const ids = new Map(wdb.params.filter((p) => p.systemId === systemId && p.key).map((p) => [p.key!, p.id]))
   const mine = new Set(ids.values())
@@ -115,12 +124,12 @@ function seed() {
   // ผลวัดย้อนหลัง (mg/L): เก่า → ใหม่ · อัลคาไลน์ถูกใช้ไปเรื่อยๆ ต้องเติมเป็นระยะ · Mg/Ca ค่อยๆ ลด
   const today = startOfDay(new Date())
   const rows: [number, Record<string, number>][] = [
-    [-25, { PH: 8.0, ALK: 230, MG: 1200, CA: 420, SAL: 22, NH3: 0, NO2: 0.2, K: 280 }],
-    [-21, { PH: 7.9, ALK: 205, MG: 1180, CA: 410, SAL: 22, NH3: 0.1, NO2: 0.3, K: 270 }],
-    [-17, { PH: 7.9, ALK: 165, MG: 1150, CA: 400, SAL: 23, NH3: 0, NO2: 0.5, K: 260 }],
-    [-13, { PH: 8.1, ALK: 235, MG: 1120, CA: 390, SAL: 23, NH3: 0, NO2: 0.3, K: 255 }],
-    [-9, { PH: 8.0, ALK: 200, MG: 1080, CA: 370, SAL: 22, NH3: 0.1, NO2: 0.3, K: 250 }],
-    [-5, { PH: 7.9, ALK: 160, MG: 1050, CA: 360, SAL: 22, NH3: 0.1, NO2: 0.4 }],
+    [-25, { TEMP: 29, PH: 8.0, ALK: 230, MG: 1200, CA: 420, SAL: 22, NH3: 0, NO2: 0.1, K: 280 }],
+    [-21, { TEMP: 29, PH: 8.0, ALK: 205, MG: 1180, CA: 410, SAL: 22, NH3: 0, NO2: 0.25, K: 270 }],
+    [-17, { TEMP: 28, PH: 7.7, ALK: 165, MG: 1150, CA: 400, SAL: 23, NH3: 0.25, NO2: 0.5, K: 260 }],
+    [-13, { TEMP: 28, PH: 8.0, ALK: 235, MG: 1120, CA: 390, SAL: 23, NH3: 0, NO2: 0.25, K: 255 }],
+    [-9, { TEMP: 29, PH: 8.0, ALK: 200, MG: 1080, CA: 370, SAL: 22, NH3: 0, NO2: 0.25, K: 250 }],
+    [-5, { TEMP: 28, PH: 8.0, ALK: 160, MG: 1050, CA: 360, SAL: 22, NH3: 0.25, NO2: 0.25 }],
   ]
   for (const [day, vals] of rows) {
     wdb.tests.push({
@@ -153,12 +162,17 @@ const shapeParam = ({ systemId: _s, ...p }: MParam): WaterParam => ({
     .sort((a, b) => (a.when === b.when ? 0 : a.when === 'LOW' ? -1 : 1)),
 })
 
+/** เดโมใช้ค่าน้ำแบบใหม่เสมอ (เหมือน backend ที่สวิตช์ water_v2 เปิดให้คนนั้น) */
+const V2 = true
+
 function evaluate(systemId: number) {
   const tests = testsOf(systemId).slice(0, 30)
   const last = tests[0] ?? null
   const latest: WaterLatest[] = []
   const advice: WaterAdvice[] = []
-  for (const p of paramsOf(systemId)) {
+  const ps = paramsOf(systemId)
+  const lite: ParamLite[] = ps.map((p) => ({ id: p.id, key: p.key, unit: p.unit, min: p.min, max: p.max }))
+  for (const [i, p] of ps.entries()) {
     if (!p.active) continue
     let test: MTest | null = null
     let value = 0
@@ -171,15 +185,15 @@ function evaluate(systemId: number) {
       }
     }
     if (!test) continue
-    const status: WaterStatus = statusOf(value, p.min, p.max)
-    latest.push({ paramId: p.id, value, testedAt: test.testedAt.toISOString(), testId: test.id, stale: test.id !== last?.id, status })
+    const { status, zone, ammonia } = assess(lite[i], value, test.readings, lite, V2)
+    latest.push({ paramId: p.id, value, testedAt: test.testedAt.toISOString(), testId: test.id, stale: test.id !== last?.id, status, zone, ammonia })
     if (status !== 'LOW' && status !== 'HIGH') continue
     const rl = wdb.rules.find((r) => r.paramId === p.id && r.when === status) ?? null
     const dose = rl?.action === 'DOSE'
     const a = {
       action: rl?.action ?? null,
       substanceName: dose ? subName(rl.substanceId) : null,
-      amount: dose ? doseFor(value, p.min, p.max, rl) : null,
+      amount: dose ? doseFor(ammonia?.adjusted ?? value, p.min, p.max, rl) : null,
       unit: dose ? rl.doseUnit : null,
       note: rl?.note ?? null,
     }
@@ -194,7 +208,7 @@ function evaluate(systemId: number) {
       done: done ? { id: done.id, label: done.label, at: done.at.toISOString() } : null,
     })
   }
-  return { lastTest: last ? { id: last.id, testedAt: last.testedAt.toISOString() } : null, latest, advice }
+  return { lastTest: last ? { id: last.id, testedAt: last.testedAt.toISOString() } : null, latest, advice, v2: V2 }
 }
 
 function state(systemId: number): WaterState {
@@ -294,7 +308,7 @@ export const mockWater: ApiClient['water'] = {
         .filter((l) => l.status === 'LOW' || l.status === 'HIGH')
         .map((l) => {
           const p = ps.find((x) => x.id === l.paramId)!
-          return { paramId: p.id, key: p.key, name: p.name, status: l.status }
+          return { paramId: p.id, key: p.key, name: p.name, status: l.status, danger: l.zone === 'danger' }
         }),
       pending: ev.advice.filter(isPending).length,
     }

@@ -43,6 +43,7 @@ declare module 'vue' {
     Dialog: typeof import('primevue/dialog')['default']
     Divider: typeof import('primevue/divider')['default']
     DPad: typeof import('./components/village/DPad.vue')['default']
+    EggCompare: typeof import('./components/farm/EggCompare.vue')['default']
     EggGallery: typeof import('./components/learn/EggGallery.vue')['default']
     ElectricDialog: typeof import('./components/ledger/ElectricDialog.vue')['default']
     EntryDialog: typeof import('./components/ledger/EntryDialog.vue')['default']
@@ -127,6 +128,7 @@ declare module 'vue' {
     WaterStatusBar: typeof import('./components/water/WaterStatusBar.vue')['default']
     WeatherCard: typeof import('./components/home/WeatherCard.vue')['default']
     WeightInput: typeof import('./components/farm/WeightInput.vue')['default']
+    ZoneNotes: typeof import('./components/water/ZoneNotes.vue')['default']
   }
   export interface GlobalDirectives {
     Tooltip: typeof import('primevue/tooltip')['default']

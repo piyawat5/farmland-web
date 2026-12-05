@@ -1,4 +1,7 @@
 import type {
+  FeatureKey,
+  FeatureMode,
+  FeatureRow,
   Access,
   Facing,
   FarmAvatarConfig,
@@ -301,6 +304,9 @@ export interface ApiClient {
     deletePlan(id: number): Promise<void>
     settings(): Promise<ShopSettings>
     updateSettings(input: Partial<ShopSettings>): Promise<ShopSettings>
+    /** สวิตช์ของใหม่ (ปิด / แอดมินก่อน / ทุกคน) */
+    features(): Promise<FeatureRow[]>
+    updateFeatures(input: Partial<Record<FeatureKey, FeatureMode>>): Promise<FeatureRow[]>
     // P8 ชุมชน & สอน
     bugs(q: { status?: BugStatus | 'OPEN'; unread?: boolean; skip?: number; take?: number }): Promise<AdminBugPage>
     /** เปิดอ่าน = ล้าง "ยังไม่อ่าน" ฝั่งแอดมิน */

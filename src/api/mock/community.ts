@@ -165,7 +165,7 @@ const videos: Record<string, string> = {}
  * บทความศูนย์การเรียนรู้ที่เดโมโชว์ (L1) · เดโมเปิดให้คนทั่วไปดู → ใส่เฉพาะ key ที่ผู้ใช้อ่านทวนแล้ว
  * (ตัวจริงแอดมินกดเผยแพร่ในหน้าบทความ · เดโมไม่มีแอดมิน ต้องแก้ที่นี่)
  */
-const PUBLISHED: string[] = []
+const PUBLISHED: string[] = ['new-system', 'ammonia-ph', 'alkalinity', 'new-lot', 'feeding', 'egg-candling', 'gear-test-kits', 'gear-filter', 'gear-microbes']
 
 // ── ไอเดีย ──
 function list(q: IdeaQuery): IdeaPage {

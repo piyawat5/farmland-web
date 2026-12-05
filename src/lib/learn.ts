@@ -36,3 +36,6 @@ export async function setArticlePublished(key: string, on: boolean): Promise<voi
   const c = await api.admin.publishArticle(key, on)
   learnState.published = c.published
 }
+
+/** ลิงก์ไปบทความได้ไหม (ลูกค้า = เผยแพร่แล้ว · แอดมินเห็นร่างด้วย) — เรียก loadLearn() ก่อน */
+export const canReadArticle = (key: string, isAdmin: boolean) => isAdmin || learnState.published.includes(key)

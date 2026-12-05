@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/api'
-import type { Me, WeightUnit } from '@/api/types'
+import type { FeatureKey, Me, WeightUnit } from '@/api/types'
 import { tokenStore } from '@/lib/token'
 import { adoptThemePrefs, onThemeChange, type ThemePrefs } from '@/lib/theme'
 
@@ -22,6 +22,8 @@ export const useAuthStore = defineStore('auth', () => {
   const canUseApp = computed(() => me.value?.access.active === true)
   const weightUnit = computed<WeightUnit>(() => me.value?.weightUnit ?? 'KHIT')
   const displayName = computed(() => me.value?.name || (me.value?.emailIsPlaceholder ? 'ผู้ใช้' : me.value?.email) || '')
+  /** ของใหม่เปิดให้คนนี้แล้วหรือยัง (สวิตช์ "แอดมินก่อน" ตั้งที่หลังบ้าน ตั้งค่าร้าน) */
+  const has = (key: FeatureKey) => !!me.value?.features?.includes(key)
 
   async function fetchMe() {
     me.value = await api.auth.me()
@@ -92,6 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
     canUseApp,
     weightUnit,
     displayName,
+    has,
     init,
     fetchMe,
     acceptTokens,

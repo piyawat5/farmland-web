@@ -60,6 +60,8 @@ const me: Me = {
     pendingSlips: 0,
     trial: false,
   },
+  // เดโมเปิดของใหม่ทุกอย่าง (ไม่ใช่ข้อมูลลูกค้า · ไว้ลอง/โชว์) · ตัวจริงเปิดให้แอดมินก่อนที่หลังบ้าน
+  features: ['water_v2', 'egg_compare'],
 }
 
 const TOKEN = { accessToken: 'demo-access', refreshToken: 'demo-refresh' }
@@ -169,6 +171,8 @@ export const mockApi: ApiClient = {
     deletePlan: noAdmin,
     settings: noAdmin,
     updateSettings: noAdmin,
+    features: noAdmin,
+    updateFeatures: noAdmin,
     bugs: noAdmin,
     bug: noAdmin,
     replyBug: noAdmin,

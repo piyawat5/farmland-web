@@ -39,6 +39,17 @@ export interface Me {
   createdAt: string
   providers: OAuthProvider[]
   access: Access
+  /** ของใหม่ที่เปิดให้คนนี้แล้ว (สวิตช์ "แอดมินก่อน" · backend เก่าไม่มี = ไม่มีของใหม่) */
+  features?: FeatureKey[]
+}
+
+/** สวิตช์ของใหม่ (L2 · docs/beginner-plan.md ข้อ 9) — ต้องตรงกับ backend services/features.service.ts */
+export type FeatureKey = 'water_v2' | 'egg_compare'
+export type FeatureMode = 'off' | 'admin' | 'all'
+export interface FeatureRow {
+  key: FeatureKey
+  label: string
+  mode: FeatureMode
 }
 
 export interface AuthResult {
@@ -654,6 +665,19 @@ export interface FeedRoundDetail {
 // ════════════════════════════════════════════════════════════════════
 
 export type WaterStatus = 'LOW' | 'HIGH' | 'OK' | 'NA'
+/** ค่าน้ำแบบใหม่: โซนของ pH / แอมโมเนีย / ไนไตรท์ */
+export type WaterZone = 'good' | 'watch' | 'act' | 'danger'
+/** แอมโมเนียคิดตาม pH + อุณหภูมิของการวัดครั้งเดียวกัน */
+export interface AmmoniaAdj {
+  read: number
+  /** เท่ากับอ่านได้เท่าไรถ้า pH 8.0 น้ำ 28 °C (ใช้เทียบเกณฑ์) */
+  adjusted: number
+  factor: number
+  ph: number
+  tempC: number
+  phAssumed: boolean
+  tempAssumed: boolean
+}
 export type WaterWhen = 'LOW' | 'HIGH'
 /** DOSE = ใส่สาร (คำนวณจำนวนให้) · WARN = แค่เตือน · RETEST = วัดซ้ำพรุ่งนี้ */
 export type WaterDo = 'DOSE' | 'WARN' | 'RETEST'
@@ -695,6 +719,9 @@ export interface WaterLatest {
   /** ค่าเดิม — ผลวัดครั้งล่าสุดไม่ได้วัดค่านี้ */
   stale: boolean
   status: WaterStatus
+  /** ค่าน้ำแบบใหม่ (backend เก่า/สวิตช์ปิด = ไม่มี) */
+  zone?: WaterZone | null
+  ammonia?: AmmoniaAdj | null
 }
 
 export interface WaterAdvice {
@@ -714,6 +741,8 @@ export interface WaterAdvice {
 }
 
 export interface WaterState {
+  /** ค่าน้ำแบบใหม่เปิดให้คนนี้ (ใช้ตัวนี้ตัดสิน ไม่ใช่ me.features · ค่าที่ backend ใช้คิดจริง) */
+  v2?: boolean
   params: WaterParam[]
   substances: { id: number; name: string }[]
   lastTest: { id: number; testedAt: string } | null
@@ -726,7 +755,7 @@ export interface WaterSummary {
   params: number
   missingTargets: number
   testedAt: string | null
-  off: { paramId: number; key: string | null; name: string; status: WaterStatus }[]
+  off: { paramId: number; key: string | null; name: string; status: WaterStatus; danger?: boolean }[]
   pending: number
 }
 

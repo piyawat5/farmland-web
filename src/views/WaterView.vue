@@ -12,8 +12,9 @@ import Sparkline from '@/components/water/Sparkline.vue'
 import TargetsDialog from '@/components/water/TargetsDialog.vue'
 import TestKitsDialog from '@/components/water/TestKitsDialog.vue'
 import WaterBottle from '@/components/water/WaterBottle.vue'
+import ZoneNotes from '@/components/water/ZoneNotes.vue'
 import { fmtDayLong, fmtTime, relDay } from '@/lib/date'
-import { STATUS_TEXT, fmtNum, hasTarget, isPending, rangeText, shortName, statusOf } from '@/lib/water'
+import { STATUS_TEXT, ZONE_SEVERITY, ZONE_TEXT, assess, fmtAdj, fmtNum, hasTarget, isPending, rangeText, shortName, type ParamLite } from '@/lib/water'
 import { useAttentionStore } from '@/stores/attention'
 import { useFarmStore } from '@/stores/farm'
 import { useRemindersStore } from '@/stores/reminders'
@@ -132,7 +133,18 @@ function pointsOf(id: number) {
 const tone = (p: WaterParam) => {
   const l = latestOf(p.id)
   if (!l) return 'none'
+  // ค่าน้ำแบบใหม่: โซนบอกสี (เฝ้าดู = เหลือง · อันตราย = แดง)
+  if (l.zone === 'danger') return 'danger'
+  if (l.zone === 'watch') return 'watch'
   return l.status === 'LOW' || l.status === 'HIGH' ? 'off' : l.status === 'OK' ? 'ok' : 'none'
+}
+/** ป้ายบนการ์ด: โซน (ค่าน้ำแบบใหม่) หรือ ต่ำ/สูง/ปกติ */
+function tagOf(p: WaterParam) {
+  const l = latestOf(p.id)
+  if (!l) return null
+  if (l.zone) return { text: ZONE_TEXT[l.zone], sev: ZONE_SEVERITY[l.zone] }
+  if (l.status === 'NA') return null
+  return { text: STATUS_TEXT[l.status], sev: tone(p) === 'off' ? 'warn' : 'success' }
 }
 const when = (d: string) => (relDay(d) === 'วันนี้' ? `วันนี้ ${fmtTime(d)}` : relDay(d) === 'เมื่อวาน' ? `เมื่อวาน ${fmtTime(d)}` : fmtDayLong(d))
 
@@ -159,15 +171,27 @@ const days = computed(() => {
   }
   return out
 })
-function chip(r: { paramId: number; value: number }) {
+const lite = computed<ParamLite[]>(() => state.value?.params.map((p) => ({ id: p.id, key: p.key, unit: p.unit, min: p.min, max: p.max })) ?? [])
+/** ชิปของผลวัด 1 ครั้ง (ค่าน้ำแบบใหม่: แอมโมเนียคิดตาม pH ของครั้งนั้น · อันตราย = แดงเข้ม) */
+function chip(r: { paramId: number; value: number }, t: WaterTestRow) {
   const p = paramOf(r.paramId)
-  if (!p) return null
-  const s = statusOf(r.value, p.min, p.max)
-  return { p, text: `${shortName(p)} ${fmtNum(r.value)}`, tone: s === 'LOW' || s === 'HIGH' ? 'off' : s === 'OK' ? 'ok' : 'na', title: `${p.name} ${STATUS_TEXT[s]}` }
+  const pl = lite.value.find((x) => x.id === r.paramId)
+  if (!p || !pl) return null
+  const a = assess(pl, r.value, t.readings, lite.value, !!state.value?.v2)
+  const off = a.status === 'LOW' || a.status === 'HIGH'
+  return {
+    p,
+    text: `${shortName(p)} ${fmtNum(r.value)}`,
+    tone: a.zone === 'danger' ? 'danger' : off ? 'off' : a.status === 'OK' ? 'ok' : 'na',
+    title: `${p.name} ${a.zone ? ZONE_TEXT[a.zone] : STATUS_TEXT[a.status]}`,
+  }
 }
 const chipsOf = (t: WaterTestRow) => {
   const order = new Map(state.value?.params.map((p, i) => [p.id, i]) ?? [])
-  return [...t.readings].sort((a, b) => (order.get(a.paramId) ?? 0) - (order.get(b.paramId) ?? 0)).map(chip).filter((c) => !!c)
+  return [...t.readings]
+    .sort((a, b) => (order.get(a.paramId) ?? 0) - (order.get(b.paramId) ?? 0))
+    .map((r) => chip(r, t))
+    .filter((c) => !!c)
 }
 </script>
 
@@ -229,6 +253,7 @@ const chipsOf = (t: WaterTestRow) => {
           <h2 class="fd-h"><span aria-hidden="true">💧</span> ตอนนี้</h2>
           <span v-if="state.lastTest" class="text-sm text-muted-color">วัดล่าสุด {{ when(state.lastTest.testedAt) }}</span>
         </div>
+        <ZoneNotes v-if="state.v2" :state="state" />
         <div v-if="!state.lastTest" class="fd-empty">
           <p class="m-0 text-lg">ยังไม่เคยวัดค่าน้ำ</p>
           <AttentionMark k="water-record" bubble>
@@ -280,13 +305,16 @@ const chipsOf = (t: WaterTestRow) => {
             <div class="fd-pcard-top">
               <WaterBottle :color="p.color" size="2rem" />
               <span class="fd-pcard-name">{{ p.name }}</span>
-              <Tag v-if="latestOf(p.id) && latestOf(p.id)!.status !== 'NA'" :value="STATUS_TEXT[latestOf(p.id)!.status]" :severity="tone(p) === 'off' ? 'warn' : 'success'" />
+              <Tag v-if="tagOf(p)" :value="tagOf(p)!.text" :severity="tagOf(p)!.sev" />
             </div>
             <div class="fd-pcard-val">
               <template v-if="latestOf(p.id)">
                 <b>{{ fmtNum(latestOf(p.id)!.value) }}</b> <span>{{ p.unit }}</span>
               </template>
               <span v-else class="text-muted-color">ยังไม่เคยวัด</span>
+            </div>
+            <div v-if="latestOf(p.id)?.ammonia && latestOf(p.id)!.ammonia!.factor !== 1" class="fd-pcard-sub">
+              เท่ากับ {{ fmtAdj(latestOf(p.id)!.ammonia!) }} ที่ pH 8.0 (pH {{ fmtNum(latestOf(p.id)!.ammonia!.ph) }})
             </div>
             <div class="fd-pcard-sub">
               <span :class="{ 'text-amber-600': !hasTarget(p) }">{{ hasTarget(p) ? `เกณฑ์ ${rangeText(p)}` : 'ยังไม่ตั้งเกณฑ์' }}</span>
@@ -435,6 +463,14 @@ const chipsOf = (t: WaterTestRow) => {
     border-left-color: #f59e0b;
     background: color-mix(in srgb, #f59e0b 6%, var(--surface-card));
   }
+  &.is-watch {
+    border-left-color: #eab308;
+  }
+  &.is-danger {
+    border-color: #dc2626;
+    border-left-color: #dc2626;
+    background: color-mix(in srgb, #dc2626 8%, var(--surface-card));
+  }
 }
 .fd-pcard-top {
   display: flex;
@@ -523,6 +559,11 @@ const chipsOf = (t: WaterTestRow) => {
   &.is-off {
     background: color-mix(in srgb, #ef4444 18%, var(--surface-card));
     font-weight: 600;
+  }
+  &.is-danger {
+    background: #dc2626;
+    color: #fff;
+    font-weight: 700;
   }
 }
 .fd-tchip-dot {

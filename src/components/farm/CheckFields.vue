@@ -6,14 +6,17 @@ import type { CheckDraft } from '@/lib/checkDraft'
 import { CONFIDENCE_LABEL, eggAiEnabled } from '@/lib/eggAi'
 import { pctLabel } from '@/lib/farm'
 import { fmtDayLong } from '@/lib/date'
+import EggCompare from './EggCompare.vue'
 import PhotoPicker from './PhotoPicker.vue'
 import WeightInput from './WeightInput.vue'
+import { useAuthStore } from '@/stores/auth'
 
 // ════════════════════════════════════════════════════════════════════
 //  ช่องกรอกการเช็คปู 1 รอบ — รูป · น้ำหนัก · % · วันที่ · โน้ต
 //  - วันที่: "เช็ควันนี้" ลงวันนี้ให้เอง (มีลิงก์เล็ก "ไม่ใช่วันนี้?") — แก้ปัญหาลืมเปลี่ยนวันใน v1
 //  - มีรูปใหม่ → ช่อง % กะพริบจนกว่าจะใส่ · ปูไข่ให้ AI ดูรูปแล้วเติม % ให้
 //  - AI เติมเฉพาะตอนผู้ใช้ยังไม่ได้พิมพ์ % เอง (พิมพ์แล้ว = แค่เสนอปุ่ม "ใช้ X%")
+//  - ปูไข่: ลิงก์ "📷 เทียบรูป" (L2 · สวิตช์ egg_compare) เปิดแถบรูปตัวอย่าง · ปิดไว้จนกว่าจะแตะ = จอไม่รก
 // ════════════════════════════════════════════════════════════════════
 
 const draft = defineModel<CheckDraft>({ required: true })
@@ -31,6 +34,9 @@ const props = defineProps<{
 }>()
 
 const label = computed(() => pctLabel(props.crabType))
+const auth = useAuthStore()
+const canCompare = computed(() => props.crabType === 'EGG' && auth.has('egg_compare'))
+const comparing = ref(false)
 const uploading = ref(false)
 const aiPending = ref(false)
 const ai = ref<EggEstimate | null>(null)
@@ -150,7 +156,12 @@ const today = new Date()
 
     <!-- % ไข่ / % เนื้อ -->
     <div v-if="label" class="flex flex-col gap-1">
-      <span class="fd-label">% {{ label }}</span>
+      <div class="flex items-center justify-between gap-2">
+        <span class="fd-label">% {{ label }}</span>
+        <button v-if="canCompare" type="button" class="fd-link ml-0" :aria-expanded="comparing" @click="comparing = !comparing">
+          {{ comparing ? 'ซ่อนรูปตัวอย่าง' : '📷 เทียบรูป' }}
+        </button>
+      </div>
       <div :class="{ 'fd-need': needPct }">
         <InputNumber
           v-model="pct"
@@ -171,6 +182,7 @@ const today = new Date()
         </InputNumber>
       </div>
       <span v-if="needPct" class="fd-need-text"><i class="pi pi-exclamation-triangle" /> มีรูปใหม่แล้ว ใส่ % {{ label }}ด้วย</span>
+      <EggCompare v-if="canCompare && comparing" v-model="pct" :photo-url="draft.photo?.url ?? null" />
 
       <!-- AI -->
       <div v-if="aiPending" class="fd-ai"><ProgressSpinner style="width: 1.2rem; height: 1.2rem" /> AI กำลังดูรูป…</div>
