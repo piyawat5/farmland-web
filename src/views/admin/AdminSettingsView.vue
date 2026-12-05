@@ -48,7 +48,7 @@ async function save() {
   saving.value = true
   try {
     const saved = await api.admin.updateSettings({
-      shopName: form.shopName.trim() || 'ระบบจัดการปู',
+      shopName: form.shopName.trim() || 'ทองหลางฟาร์ม',
       promptPayId: blankToNull(form.promptPayId)?.replace(/[^0-9]/g, '') ?? null,
       promptPayName: blankToNull(form.promptPayName),
       phone: blankToNull(form.phone),

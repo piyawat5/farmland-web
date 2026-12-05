@@ -115,16 +115,29 @@ export const TARGET_HINT: Record<string, { min: string; max: string }> = {
  * ชุดตรวจน้ำที่แนะนำ (การ์ดในหน้าน้ำ · ลูกค้าใหม่ไม่รู้จะเริ่มยังไง — ผู้ใช้ขอ 2026-11-28)
  * ยี่ห้อที่ผู้ใช้ใช้ประจำ: MONITOR Ca/Mg High Salinity · ตัวอื่นยังไม่ระบุยี่ห้อ = ลิงก์ค้นหาใน Shopee
  */
+// ชุดตรวจที่แนะนำ (ทีมงานใช้ MONITOR ทุกค่า · ผู้ใช้ยืนยัน 2026-12-05) · q = คำค้นใน Shopee (ไม่ผูกร้าน)
+// ใช้ทั้งหน้าต่างชุดตรวจในหน้าน้ำ และบทความ "ชุดตรวจน้ำที่ต้องมี" ในศูนย์การเรียนรู้
 export const TEST_KITS: { what: string; kit: string; q: string }[] = [
-  { what: 'ความเค็ม', kit: 'เครื่องวัดความเค็มแบบส่อง (Refractometer) 0-100 ppt', q: 'refractometer วัดความเค็ม' },
-  { what: 'pH', kit: 'ชุดทดสอบ pH น้ำเค็ม หรือปากกาวัด pH', q: 'ชุดทดสอบ pH น้ำเค็ม' },
-  { what: 'อัลคาไลน์', kit: 'ชุดทดสอบอัลคาไลน์ (KH) น้ำเค็ม', q: 'ชุดทดสอบ อัลคาไลน์ น้ำเค็ม' },
-  { what: 'แคลเซียม + แมกนีเซียม', kit: 'MONITOR Ca/Mg Test Kit High Salinity (ตัวที่เราใช้)', q: 'MONITOR Ca/Mg test kit high salinity' },
-  { what: 'โพแทสเซียม', kit: 'ชุดทดสอบโพแทสเซียม (K) น้ำเค็ม', q: 'ชุดทดสอบ โพแทสเซียม น้ำเค็ม' },
-  { what: 'แอมโมเนีย', kit: 'ชุดทดสอบแอมโมเนีย (NH3/NH4)', q: 'ชุดทดสอบ แอมโมเนีย น้ำเค็ม' },
-  { what: 'ไนไตรท์', kit: 'ชุดทดสอบไนไตรท์ (NO2)', q: 'ชุดทดสอบ ไนไตรท์ น้ำเค็ม' },
+  { what: 'ความเค็ม', kit: 'เครื่องวัดความเค็มแบบส่อง (รีแฟรกโตมิเตอร์) สเกล ppt', q: 'refractometer วัดความเค็ม' },
+  { what: 'pH', kit: 'MONITOR pH 7.1-8.9 (เทียบสี ใช้กับน้ำเค็มได้)', q: 'ชุดเทส monitor ph' },
+  { what: 'อัลคาไลน์', kit: 'MONITOR อัลคาไลน์ (KH)', q: 'ชุดเทส monitor อัลคาไลน์' },
+  { what: 'แคลเซียม + แมกนีเซียม', kit: 'MONITOR Ca/Mg Test Kit High Salinity', q: 'ชุดเทส monitor ca mg' },
+  { what: 'โพแทสเซียม', kit: 'MONITOR โพแทสเซียม (K)', q: 'ชุดเทส monitor โพแทสเซียม' },
+  { what: 'แอมโมเนีย', kit: 'MONITOR NH3/NH4 0-10 ppm (เทียบสี)', q: 'ชุดเทส monitor แอมโมเนีย' },
+  { what: 'ไนไตรท์', kit: 'MONITOR NO2 0-3 ppm (เทียบสี)', q: 'ชุดเทส monitor ไนไตรท์' },
 ]
 export const kitSearchUrl = (q: string) => `https://shopee.co.th/search?keyword=${encodeURIComponent(q)}`
+
+/**
+ * แอมโมเนียเป็นพิษขึ้นกี่เท่า เทียบกับอ่านค่าเดียวกันที่ pH 8.0 น้ำ 28 °C (docs/beginner-plan.md ข้อ 3.1)
+ * ชุดตรวจวัดแอมโมเนียรวม · ส่วนที่เป็นพิษ (NH3) = 1 / (1 + 10^(pKa - pH))
+ * pKa = 0.09018 + 2729.92 / (°C + 273.15) + 0.027 (ปรับน้ำกร่อย 20-25 ppt)
+ * ⚠️ L2 จะมีสำเนาที่ backend lib/water.ts ต้องแก้คู่กัน
+ */
+export function ammoniaFactor(ph: number, tempC = 28): number {
+  const frac = (p: number, t: number) => 1 / (1 + 10 ** (0.09018 + 2729.92 / (t + 273.15) + 0.027 - p))
+  return frac(ph, tempC) / frac(8, 28)
+}
 
 export const STATUS_TEXT: Record<WaterStatus, string> = { LOW: 'ต่ำ', HIGH: 'สูง', OK: 'ปกติ', NA: 'ยังไม่ตั้งเกณฑ์' }
 

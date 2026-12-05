@@ -19,7 +19,7 @@ const theme = useAppTheme()
     <div class="fd-auth-card" :class="{ 'is-wide': wide }">
       <div class="text-center mb-6">
         <div class="fd-auth-logo" aria-hidden="true">🦀</div>
-        <h1 class="text-2xl font-semibold m-0">ระบบจัดการปู</h1>
+        <h1 class="text-2xl font-semibold m-0">ทองหลางฟาร์ม</h1>
         <p class="text-muted-color mt-1 mb-0">เลี้ยงปูง่าย ไม่ลืมงาน รู้กำไรทุกล็อต</p>
       </div>
       <slot />

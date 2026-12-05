@@ -41,7 +41,7 @@ export const MENU: MenuGroup[] = [
     items: [
       { label: 'ประวัติปู', icon: 'pi pi-fw pi-history', to: '/history', name: 'history' },
       { label: 'หมู่บ้านฟาร์ม', icon: 'pi pi-fw pi-map', to: '/village', name: 'village' },
-      { label: 'สอนใช้งาน', icon: 'pi pi-fw pi-graduation-cap', to: '/learn', name: 'learn' },
+      { label: 'ศูนย์การเรียนรู้', icon: 'pi pi-fw pi-graduation-cap', to: '/learn', name: 'learn' },
       { label: 'ไอเดีย & แจ้งปัญหา', icon: 'pi pi-fw pi-lightbulb', to: '/community', name: 'community' },
     ],
   },
@@ -55,7 +55,7 @@ export const MENU: MenuGroup[] = [
       { label: 'แจ้งปัญหา', icon: 'pi pi-fw pi-exclamation-circle', to: '/admin/bugs', name: 'admin-bugs', badgeKey: 'unreadBugs' },
       { label: 'ไอเดีย', icon: 'pi pi-fw pi-lightbulb', to: '/admin/ideas', name: 'admin-ideas', badgeKey: 'pendingIdeas' },
       { label: 'ประกาศ', icon: 'pi pi-fw pi-megaphone', to: '/admin/news', name: 'admin-news' },
-      { label: 'คลิปสอน', icon: 'pi pi-fw pi-video', to: '/admin/learn', name: 'admin-learn' },
+      { label: 'คลิป & บทความ', icon: 'pi pi-fw pi-video', to: '/admin/learn', name: 'admin-learn' },
       { label: 'แพ็กเกจ & ราคา', icon: 'pi pi-fw pi-ticket', to: '/admin/plans', name: 'admin-plans' },
       { label: 'ตั้งค่าร้าน', icon: 'pi pi-fw pi-cog', to: '/admin/settings', name: 'admin-settings' },
     ],

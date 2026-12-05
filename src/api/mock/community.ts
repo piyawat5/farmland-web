@@ -152,7 +152,7 @@ const news: Announcement[] = [
     id: 1,
     kind: 'GENERAL',
     title: 'สอนใช้งานทีละขั้น',
-    body: 'เมนู อื่นๆ → สอนใช้งาน กด ▶ แล้วระบบพาไปชี้ที่ปุ่มจริงทีละขั้น',
+    body: 'เมนู อื่นๆ → ศูนย์การเรียนรู้ กด ▶ แล้วระบบพาไปชี้ที่ปุ่มจริงทีละขั้น',
     linkUrl: null,
     startsAt: ago(5),
     expiresAt: null,
@@ -161,6 +161,11 @@ const news: Announcement[] = [
 ]
 
 const videos: Record<string, string> = {}
+/**
+ * บทความศูนย์การเรียนรู้ที่เดโมโชว์ (L1) · เดโมเปิดให้คนทั่วไปดู → ใส่เฉพาะ key ที่ผู้ใช้อ่านทวนแล้ว
+ * (ตัวจริงแอดมินกดเผยแพร่ในหน้าบทความ · เดโมไม่มีแอดมิน ต้องแก้ที่นี่)
+ */
+const PUBLISHED: string[] = []
 
 // ── ไอเดีย ──
 function list(q: IdeaQuery): IdeaPage {
@@ -326,5 +331,6 @@ export const mockCommunity: Pick<ApiClient, 'ideas' | 'bugs' | 'news' | 'learn'>
 
   learn: {
     videos: async () => ({ ...videos }),
+    content: async () => ({ videos: { ...videos }, published: [...PUBLISHED] }),
   },
 }

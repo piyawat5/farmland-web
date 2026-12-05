@@ -246,6 +246,7 @@ export const httpApi: ApiClient = {
     resetAnnouncementAcks: (id) => post(`/admin/announcements/${id}/reset-acks`),
     content: () => get('/admin/content'),
     saveContent: (input) => put('/admin/content', input),
+    publishArticle: (key, published) => post('/admin/learn/publish', { key, published }),
   },
 
   // ── ชุมชน & สอน (P8) ──
@@ -268,6 +269,7 @@ export const httpApi: ApiClient = {
   },
   learn: {
     videos: () => get('/learn/videos'),
+    content: () => get('/learn/content'),
   },
 
   // ── หมู่บ้านฟาร์ม (P9) ──

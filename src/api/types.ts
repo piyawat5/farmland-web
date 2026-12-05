@@ -1103,10 +1103,18 @@ export interface AnnouncementInput {
   expiresAt?: string | null
 }
 
-/** เนื้อหาที่แอดมินตั้ง: แถบกำลังพัฒนา + ลิงก์คลิปสอนต่อเรื่อง */
+/** เนื้อหาที่แอดมินตั้ง: แถบกำลังพัฒนา + ลิงก์คลิปสอนต่อเรื่อง + บทความที่เผยแพร่แล้ว (L1) */
 export interface SiteContent {
   nowBuilding: string | null
   videos: Record<string, string>
+  /** key บทความศูนย์การเรียนรู้ที่เผยแพร่แล้ว (ตัวบทความอยู่ที่ content/learn) */
+  published: string[]
+}
+
+/** ศูนย์การเรียนรู้ (L1): ลิงก์คลิปต่อเรื่องสอน + บทความที่เผยแพร่แล้ว */
+export interface LearnContent {
+  videos: Record<string, string>
+  published: string[]
 }
 
 // ── หมู่บ้านฟาร์ม (P9) ───────────────────────────────────────────────

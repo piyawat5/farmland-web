@@ -47,7 +47,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'history', name: 'history', component: () => import('@/views/HistoryView.vue'), meta: { needsAccess: true, title: 'ประวัติปู' } },
       { path: 'village', name: 'village', component: () => import('@/views/VillageView.vue'), meta: { needsAccess: true, title: 'หมู่บ้านฟาร์ม' } },
       { path: 'village/farm/:systemId(\\d+)', name: 'village-farm', component: () => import('@/views/VillageFarmView.vue'), meta: { needsAccess: true, title: 'หมู่บ้านฟาร์ม' } },
-      { path: 'learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { needsAccess: true, title: 'สอนใช้งาน' } },
+      { path: 'learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { needsAccess: true, title: 'ศูนย์การเรียนรู้' } },
+      { path: 'learn/:key([a-z0-9-]+)', name: 'learn-article', component: () => import('@/views/LearnArticleView.vue'), meta: { needsAccess: true, title: 'ศูนย์การเรียนรู้' } },
       { path: 'community', name: 'community', component: () => import('@/views/CommunityView.vue'), meta: { needsAccess: true, title: 'ไอเดีย & แจ้งปัญหา' } },
 
       { path: 'admin', name: 'admin', component: () => import('@/views/admin/AdminOverviewView.vue'), meta: { admin: true, title: 'หลังบ้าน' } },
@@ -56,7 +57,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'admin/bugs', name: 'admin-bugs', component: () => import('@/views/admin/AdminBugsView.vue'), meta: { admin: true, title: 'แจ้งปัญหา' } },
       { path: 'admin/ideas', name: 'admin-ideas', component: () => import('@/views/admin/AdminIdeasView.vue'), meta: { admin: true, title: 'ไอเดีย' } },
       { path: 'admin/news', name: 'admin-news', component: () => import('@/views/admin/AdminNewsView.vue'), meta: { admin: true, title: 'ประกาศ' } },
-      { path: 'admin/learn', name: 'admin-learn', component: () => import('@/views/admin/AdminLearnView.vue'), meta: { admin: true, title: 'คลิปสอน' } },
+      { path: 'admin/learn', name: 'admin-learn', component: () => import('@/views/admin/AdminLearnView.vue'), meta: { admin: true, title: 'คลิป & บทความ' } },
       { path: 'admin/plans', name: 'admin-plans', component: () => import('@/views/admin/AdminPlansView.vue'), meta: { admin: true, title: 'แพ็กเกจ & ราคา' } },
       { path: 'admin/settings', name: 'admin-settings', component: () => import('@/views/admin/AdminSettingsView.vue'), meta: { admin: true, title: 'ตั้งค่าร้าน' } },
     ],
@@ -92,7 +93,7 @@ router.beforeEach(async (to) => {
 // โหลดป้าย ⚠ ใหม่ทุกครั้งที่เปลี่ยนหน้า (เบาๆ — 1 request, ไม่ซ้อนกัน)
 router.afterEach((to) => {
   const auth = useAuthStore()
-  document.title = to.meta.title ? `${to.meta.title} · ระบบจัดการปู` : 'ระบบจัดการปู'
+  document.title = to.meta.title ? `${to.meta.title} · ทองหลางฟาร์ม` : 'ทองหลางฟาร์ม'
   if (!auth.isLoggedIn || !auth.canUseApp) return
   useAttentionStore().load()
   // ป๊อปอัปงานด่วน: เช็คทุกครั้งที่เปลี่ยนหน้า (เด้งซ้ำเมื่อครบ 1 ชม.)

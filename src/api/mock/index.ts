@@ -24,7 +24,7 @@ const plans: Plan[] = [
 ]
 
 const shop: ShopInfo = {
-  shopName: 'ระบบจัดการปู',
+  shopName: 'ทองหลางฟาร์ม',
   promptPayId: '0616366635',
   promptPayName: null,
   phone: null,
@@ -182,6 +182,7 @@ export const mockApi: ApiClient = {
     resetAnnouncementAcks: noAdmin,
     content: noAdmin,
     saveContent: noAdmin,
+    publishArticle: noAdmin,
   },
 
   ...mockCommunity,

@@ -64,7 +64,7 @@ async function logout() {
       </button>
       <router-link to="/" class="layout-topbar-logo fd-on-bar fd-brand">
         <span aria-hidden="true">🦀</span>
-        <span class="font-semibold" :class="{ 'fd-brand-text': farm.current }">ระบบจัดการปู</span>
+        <span class="font-semibold" :class="{ 'fd-brand-text': farm.current }">ทองหลางฟาร์ม</span>
       </router-link>
       <Tag v-if="isDemo" value="เดโม" severity="warn" class="ml-2" />
     </div>
@@ -117,7 +117,7 @@ async function logout() {
           </button>
           <button v-if="auth.canUseApp" class="fd-menu-row" @click="go('/learn')">
             <i class="pi pi-graduation-cap" />
-            <span>สอนใช้งาน</span>
+            <span>ศูนย์การเรียนรู้</span>
           </button>
           <button v-if="auth.canUseApp" class="fd-menu-row fd-report-bug" @click="reportBug">
             <i class="pi pi-exclamation-circle" />

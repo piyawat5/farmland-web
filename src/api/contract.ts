@@ -25,6 +25,7 @@ import type {
   IdeaStatus,
   NewBugInput,
   SiteContent,
+  LearnContent,
   AdminSlip,
   AdminUserDetail,
   AdminUserRow,
@@ -317,7 +318,9 @@ export interface ApiClient {
     resetAnnouncementAcks(id: number): Promise<void>
     content(): Promise<SiteContent>
     /** videos = แทนทั้งชุด (ค่าว่าง = ลบลิงก์) */
-    saveContent(input: { nowBuilding?: string | null; videos?: Record<string, string> }): Promise<SiteContent>
+    saveContent(input: { nowBuilding?: string | null; videos?: Record<string, string>; published?: string[] }): Promise<SiteContent>
+    /** เผยแพร่/เก็บเป็นร่าง ทีละบทความ (L1) */
+    publishArticle(key: string, published: boolean): Promise<SiteContent>
   }
 
   // ── ชุมชน & สอน (P8) ──
@@ -344,6 +347,8 @@ export interface ApiClient {
   learn: {
     /** { [เรื่องสอน]: ลิงก์คลิป } */
     videos(): Promise<Record<string, string>>
+    /** ศูนย์การเรียนรู้ (L1): ลิงก์คลิป + key บทความที่เผยแพร่แล้ว */
+    content(): Promise<LearnContent>
   }
 
   // ── หมู่บ้านฟาร์ม (P9) ──

@@ -3,15 +3,18 @@ import { computed, onMounted, ref } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import { TOURS } from '@/lib/tours'
+import { ARTICLES } from '@/content/learn'
 
 // ════════════════════════════════════════════════════════════════════
-//  หลังบ้าน: คลิปสอน (P8) — ลิงก์ YouTube/Facebook ต่อเรื่องในหน้า "สอนใช้งาน"
+//  หลังบ้าน: คลิป & บทความ (P8 + L1) — ลิงก์ YouTube/Facebook ต่อเรื่องในแท็บ "ใช้แอป" ของศูนย์การเรียนรู้
+//  + รายการบทความพร้อมสถานะ (กดเผยแพร่ที่ท้ายบทความ หลังอ่านทวนแล้ว)
 //  เรื่องทั้งหมดมาจาก lib/tours.ts · ว่าง = ไม่โชว์ปุ่ม "ดูคลิป" · บันทึกทีเดียวทั้งชุด
 // ════════════════════════════════════════════════════════════════════
 
 const toast = useToast()
 const links = ref<Record<string, string>>({})
 const saved = ref<Record<string, string>>({})
+const published = ref<string[]>([])
 const loading = ref(true)
 const saving = ref(false)
 
@@ -19,6 +22,7 @@ onMounted(async () => {
   try {
     const c = await api.admin.content()
     saved.value = { ...c.videos }
+    published.value = c.published
     links.value = Object.fromEntries(TOURS.map((t) => [t.key, c.videos[t.key] ?? '']))
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
@@ -51,6 +55,23 @@ async function save() {
 
 <template>
   <div class="card">
+    <h1 class="page-title mb-1">บทความศูนย์การเรียนรู้</h1>
+    <p class="page-sub mb-4">เนื้อหาอยู่ในโค้ดหน้าเว็บ · เปิดอ่านทวนแล้วกด "เผยแพร่" ท้ายบทความ · ร่าง = ลูกค้ายังไม่เห็น</p>
+    <div v-if="loading" class="flex justify-center py-4"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" /></div>
+    <ul v-else class="fd-articles">
+      <li v-for="a in ARTICLES" :key="a.key" :data-article="a.key">
+        <router-link :to="`/learn/${a.key}`">
+          <span class="text-xl" aria-hidden="true">{{ a.icon }}</span>
+          <span class="flex-1 min-w-0">{{ a.title }}</span>
+          <Tag v-if="published.includes(a.key)" value="เผยแพร่แล้ว" severity="success" />
+          <Tag v-else value="ร่าง" severity="warn" icon="pi pi-eye-slash" />
+          <i class="pi pi-chevron-right text-muted-color" />
+        </router-link>
+      </li>
+    </ul>
+  </div>
+
+  <div class="card">
     <div class="flex flex-wrap items-start gap-3 mb-4">
       <div class="flex-1 min-w-0">
         <h1 class="page-title mb-1">คลิปสอน</h1>
@@ -74,6 +95,24 @@ async function save() {
 </template>
 
 <style scoped lang="scss">
+.fd-articles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 3.2rem;
+    padding: 0.4rem 0.2rem;
+    color: inherit;
+    border-bottom: 1px solid var(--surface-border);
+  }
+  li:last-child a {
+    border-bottom: 0;
+  }
+}
 .fd-clip {
   display: flex;
   align-items: flex-start;
