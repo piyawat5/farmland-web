@@ -5,6 +5,7 @@ import SubscriptionBanner from '@/components/SubscriptionBanner.vue'
 import SystemDialog from '@/components/farm/SystemDialog.vue'
 import UrgentPopup from '@/components/reminders/UrgentPopup.vue'
 import MustReadPopup from '@/components/community/MustReadPopup.vue'
+import DeathPopup from '@/components/learn/DeathPopup.vue'
 import BugReportDialog from '@/components/community/BugReportDialog.vue'
 import TourOverlay from '@/components/TourOverlay.vue'
 import { api } from '@/api'
@@ -83,6 +84,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutsideClick))
   <SystemDialog v-model:visible="systemDialogOpen" :edit="farm.systemDialog.edit" />
   <MustReadPopup />
   <UrgentPopup />
+  <DeathPopup />
   <BugReportDialog />
   <TourOverlay />
 </template>

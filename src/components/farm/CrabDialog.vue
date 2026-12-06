@@ -6,6 +6,7 @@ import { api, errorMessage } from '@/api'
 import type { CrabCheck, CrabDetail, CrabGrade, CrabSex, CrabType } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
+import { useTipsStore } from '@/stores/tips'
 import { checkProblem, draftFromCheck, draftToInput, emptyDraft, type CheckDraft } from '@/lib/checkDraft'
 import { CRAB_GRADES, CRAB_SEXES, CRAB_TYPES, TIE_COLORS, boxLabel, crabTypeOf, daysInFarm, isCheckDue, pctLabel } from '@/lib/farm'
 import { fmtDayLong, relDay } from '@/lib/date'
@@ -28,6 +29,7 @@ const auth = useAuthStore()
 const farm = useFarmStore()
 const toast = useToast()
 const confirm = useConfirm()
+const tips = useTipsStore()
 
 const crab = ref<CrabDetail | null>(null)
 const loading = ref(false)
@@ -206,6 +208,8 @@ function markDead(dead: boolean) {
       if (dead) {
         toast.add({ severity: 'info', summary: `${c.name} ถูกบันทึกว่าตายแล้ว`, life: 3000 })
         crabId.value = null
+        // L3: ป๊อปอัปต้องทำอะไรต่อ + สาเหตุที่น่าจะเป็น (สวิตช์ tips ปิด = ไม่เด้ง)
+        void tips.openDeath(c.id)
       }
     } catch (e) {
       toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })

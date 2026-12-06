@@ -7,6 +7,7 @@ import { mockWater, waterAttention } from './water'
 import { mockSales } from './sales'
 import { communityAttention, mockCommunity } from './community'
 import { mockVillage, villageAttention } from './village'
+import { deathFacts, listTips } from './tips'
 
 // ════════════════════════════════════════════════════════════════════
 //  Demo — ข้อมูลฟาร์มตัวอย่างในหน่วยความจำ (ไม่มี backend · รีเฟรชแล้วกลับเป็นค่าตั้งต้น)
@@ -61,7 +62,7 @@ const me: Me = {
     trial: false,
   },
   // เดโมเปิดของใหม่ทุกอย่าง (ไม่ใช่ข้อมูลลูกค้า · ไว้ลอง/โชว์) · ตัวจริงเปิดให้แอดมินก่อนที่หลังบ้าน
-  features: ['water_v2', 'egg_compare'],
+  features: ['water_v2', 'egg_compare', 'tips'],
 }
 
 const TOKEN = { accessToken: 'demo-access', refreshToken: 'demo-refresh' }
@@ -148,6 +149,8 @@ export const mockApi: ApiClient = {
   },
 
   ...mockFarm,
+  crabs: { ...mockFarm.crabs, deathFacts },
+  tips: { list: listTips },
 
   reminders: mockReminders,
 

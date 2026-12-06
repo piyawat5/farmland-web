@@ -19,10 +19,12 @@ import CrabGrid from '@/components/farm/CrabGrid.vue'
 import IntakeDialog from '@/components/farm/IntakeDialog.vue'
 import LayoutIcon from '@/components/farm/LayoutIcon.vue'
 import LotsDialog from '@/components/farm/LotsDialog.vue'
+import TipCards from '@/components/learn/TipCards.vue'
 import { useAttentionStore } from '@/stores/attention'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import { useFeedingStore } from '@/stores/feeding'
+import { useTipsStore } from '@/stores/tips'
 import { CRAB_TYPES, boxLabel, crabTypeOf, isCheckDue, layoutOf, rowOfCode, rowRange } from '@/lib/farm'
 import { fmtPieces, itemName, nextResult, resultOf, speakFood, type TapMode, type VoiceStop } from '@/lib/feed'
 import { fmtWeight } from '@/lib/format'
@@ -43,6 +45,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const feeding = useFeedingStore()
+const tips = useTipsStore()
 
 const side = ref<BoxSide>('FRONT')
 const intakeOpen = ref(false)
@@ -107,6 +110,13 @@ onMounted(async () => {
 watch(
   () => farm.current?.id,
   () => (side.value = 'FRONT'),
+)
+
+// การ์ดแนะนำ (L3): ระบบแรก/ล็อตแรก · โหลดใหม่เมื่อจำนวนระบบ/ปูเปลี่ยน (สร้างระบบ · รับปูเข้า)
+watch(
+  () => [farm.systems.length, farm.grid?.crabs.length ?? -1, tips.enabled],
+  () => void tips.load(),
+  { immediate: true },
 )
 
 const grid = computed(() => farm.grid)
@@ -450,6 +460,9 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
       <!-- สถานะน้ำ (P5) -->
       <WaterStatusBar :system-id="farm.current.id" class="mt-3" data-tour="water-status" />
     </div>
+
+    <!-- การ์ดแนะนำ (L3) -->
+    <TipCards :system-id="farm.current.id" />
 
     <!-- โหมดขาย (P6) -->
     <SellBar

@@ -384,7 +384,8 @@ export function farmAttention(): AttentionItem[] {
   return items
 }
 
-export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'crabs' | 'eggAi'> = {
+/** crabs.deathFacts อยู่ mock/tips.ts (ต้องอ่านค่าน้ำ) แล้วรวมกันใน mock/index.ts */
+export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'eggAi'> & { crabs: Omit<ApiClient['crabs'], 'deathFacts'> } = {
   systems: {
     list: async () => {
       await wait()

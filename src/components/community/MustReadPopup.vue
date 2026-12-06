@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useNewsStore } from '@/stores/news'
 import { useRemindersStore } from '@/stores/reminders'
+import { useTipsStore } from '@/stores/tips'
 import { fmtDayLong } from '@/lib/date'
 
 // ════════════════════════════════════════════════════════════════════
@@ -14,7 +15,9 @@ const news = useNewsStore()
 const reminders = useRemindersStore()
 const a = computed(() => news.current)
 // ป๊อปอัปงานด่วนเปิดอยู่ก่อน (ประกาศมาทีหลังระหว่างใช้งาน) → รอให้ปิดก่อน ไม่ซ้อน 2 หน้าต่าง
-const open = computed(() => !!a.value && !reminders.popupOpen)
+const tips = useTipsStore()
+// ป๊อปอัปปูตาย (L3) เปิดอยู่ก็รอเหมือนกัน
+const open = computed(() => !!a.value && !reminders.popupOpen && !tips.popupOpen)
 const left = computed(() => news.mustRead.length)
 const busy = ref(false)
 

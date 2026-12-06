@@ -101,6 +101,7 @@ export const httpApi: ApiClient = {
     get: (id) => get(`/crabs/${id}`),
     update: (id, input) => patch(`/crabs/${id}`, input),
     setDead: (id, dead) => post(`/crabs/${id}/dead`, { dead }),
+    deathFacts: (id) => get(`/crabs/${id}/death-facts`),
     remove: (id) => del(`/crabs/${id}`),
     addCheck: (id, input) => post(`/crabs/${id}/checks`, input),
     updateCheck: (checkId, input) => patch(`/crab-checks/${checkId}`, input),
@@ -272,6 +273,9 @@ export const httpApi: ApiClient = {
   learn: {
     videos: () => get('/learn/videos'),
     content: () => get('/learn/content'),
+  },
+  tips: {
+    list: () => get('/tips'),
   },
 
   // ── หมู่บ้านฟาร์ม (P9) ──

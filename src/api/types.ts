@@ -44,12 +44,44 @@ export interface Me {
 }
 
 /** สวิตช์ของใหม่ (L2 · docs/beginner-plan.md ข้อ 9) — ต้องตรงกับ backend services/features.service.ts */
-export type FeatureKey = 'water_v2' | 'egg_compare'
+export type FeatureKey = 'water_v2' | 'egg_compare' | 'tips'
 export type FeatureMode = 'off' | 'admin' | 'all'
 export interface FeatureRow {
   key: FeatureKey
   label: string
   mode: FeatureMode
+}
+
+/** การ์ดแนะนำ (L3) — ต้องตรงกับ backend services/learn/tips.service.ts · ข้อความอยู่ content/tips.ts */
+export type TipKey = 'new-system' | 'new-lot'
+export interface Tip {
+  /** ไม่ซ้ำ ใช้จำว่าปิดแล้ว (uiPrefs.tips) เช่น "new-lot:123" */
+  id: string
+  key: TipKey
+  /** ระบบที่เกี่ยว · โชว์เฉพาะตอนเลือกระบบนั้นอยู่ */
+  systemIds: number[]
+  /** new-system { ageDays } · new-lot { days, count } */
+  facts: Record<string, number | string | null>
+}
+
+/** ข้อมูลประกอบป๊อปอัปปูตาย (L3) · GET /crabs/:id/death-facts */
+export interface DeathFacts {
+  crabId: number
+  crabName: string
+  dead: boolean
+  systemId: number
+  systemName: string
+  daysSinceIntake: number
+  systemAgeDays: number
+  /** null = ระบบนี้ยังไม่เคยวัดน้ำ */
+  lastWaterTestDaysAgo: number | null
+  /** ค่าน้ำล่าสุดที่หลุดเกณฑ์ (key ค่าเริ่มต้น เช่น NH3 · ค่าที่เพิ่มเอง = null) */
+  outOfRange: { key: string | null; name: string; status: 'LOW' | 'HIGH'; danger: boolean }[]
+  /** ตายในระบบเดียวกัน วันนี้ + 2 วันก่อน (รวมตัวนี้) */
+  deadInSystem3d: number
+  /** เงื่อนไขที่เป็นจริง (ตัวเลขเกณฑ์อยู่ backend services/learn/rules.ts) */
+  flags: { cluster: boolean; recentIntake: boolean; newSystem: boolean; waterStale: boolean }
+  clusterDays: number
 }
 
 export interface AuthResult {

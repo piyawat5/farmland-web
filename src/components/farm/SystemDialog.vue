@@ -4,7 +4,10 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { CrabSystem, SystemLayout } from '@/api/types'
+import { useRouter } from 'vue-router'
 import { useFarmStore } from '@/stores/farm'
+import { useAuthStore } from '@/stores/auth'
+import { canReadArticle, loadLearn } from '@/lib/learn'
 import { LAYOUTS, layoutOf, rowLetter } from '@/lib/farm'
 import LayoutIcon from './LayoutIcon.vue'
 
@@ -22,6 +25,15 @@ const props = defineProps<{ edit?: CrabSystem | null }>()
 const farm = useFarmStore()
 const toast = useToast()
 const confirm = useConfirm()
+const auth = useAuthStore()
+const router = useRouter()
+
+// L3: ลิงก์ "ของที่ต้องมี" (แท็บอุปกรณ์ในศูนย์การเรียนรู้) ตอนสร้างระบบ · สวิตช์ tips
+const gearLink = computed(() => auth.has('tips') && canReadArticle('gear-test-kits', auth.isAdmin))
+function goGear() {
+  visible.value = false
+  void router.push({ name: 'learn', query: { tab: 'gear' } })
+}
 
 const step = ref<'layout' | 'size'>('layout')
 const layout = ref<SystemLayout>('CONDO_SINGLE')
@@ -36,6 +48,7 @@ const rowCols = ref<(number | null)[]>([])
 
 watch(visible, (open) => {
   if (!open) return
+  void loadLearn()
   if (props.edit) {
     step.value = 'size'
     layout.value = props.edit.layout
@@ -154,6 +167,11 @@ function remove() {
         </span>
         <i class="pi pi-chevron-right ml-auto text-muted-color" />
       </button>
+      <button v-if="!edit && gearLink" type="button" class="fd-gear" @click="goGear">
+        <span class="text-2xl" aria-hidden="true">🧰</span>
+        <span class="flex-1 text-left"><b>ยังไม่มีอุปกรณ์?</b> ดูของที่ต้องมีก่อนรับปู: ชุดตรวจน้ำ วัสดุกรอง จุลินทรีย์</span>
+        <i class="pi pi-chevron-right text-muted-color" />
+      </button>
     </div>
 
     <!-- 2) ชื่อ + ขนาด -->
@@ -238,6 +256,20 @@ function remove() {
 </template>
 
 <style scoped lang="scss">
+.fd-gear {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--p-primary-color);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--p-primary-color) 7%, var(--surface-card));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .fd-layout {
   display: flex;
   align-items: center;

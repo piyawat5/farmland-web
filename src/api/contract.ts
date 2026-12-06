@@ -29,6 +29,8 @@ import type {
   NewBugInput,
   SiteContent,
   LearnContent,
+  DeathFacts,
+  Tip,
   AdminSlip,
   AdminUserDetail,
   AdminUserRow,
@@ -170,6 +172,8 @@ export interface ApiClient {
     get(id: number): Promise<CrabDetail>
     update(id: number, input: UpdateCrabInput): Promise<CrabDetail>
     setDead(id: number, dead: boolean): Promise<CrabDetail>
+    /** ป๊อปอัปปูตาย (L3) */
+    deathFacts(id: number): Promise<DeathFacts>
     remove(id: number): Promise<void>
     /** "เช็ควันนี้" = เพิ่มรอบใหม่ */
     addCheck(id: number, input: CheckInput): Promise<CrabDetail>
@@ -355,6 +359,10 @@ export interface ApiClient {
     videos(): Promise<Record<string, string>>
     /** ศูนย์การเรียนรู้ (L1): ลิงก์คลิป + key บทความที่เผยแพร่แล้ว */
     content(): Promise<LearnContent>
+  }
+  /** การ์ดแนะนำ (L3) · สวิตช์ tips ปิด = [] */
+  tips: {
+    list(): Promise<Tip[]>
   }
 
   // ── หมู่บ้านฟาร์ม (P9) ──
