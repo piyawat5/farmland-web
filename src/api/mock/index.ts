@@ -62,7 +62,7 @@ const me: Me = {
     trial: false,
   },
   // เดโมเปิดของใหม่ทุกอย่าง (ไม่ใช่ข้อมูลลูกค้า · ไว้ลอง/โชว์) · ตัวจริงเปิดให้แอดมินก่อนที่หลังบ้าน
-  features: ['water_v2', 'egg_compare', 'tips'],
+  features: ['water_v2', 'egg_compare', 'tips', 'starter'],
 }
 
 const TOKEN = { accessToken: 'demo-access', refreshToken: 'demo-refresh' }

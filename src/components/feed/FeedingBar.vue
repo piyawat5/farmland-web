@@ -5,9 +5,10 @@ import { useToast } from 'primevue/usetoast'
 import { errorMessage } from '@/api'
 import AttentionMark from '@/components/AttentionMark.vue'
 import { fmtDayLong, fmtTime, relDay } from '@/lib/date'
-import { fmtPieces, itemName, type TapMode } from '@/lib/feed'
+import { cycleLabel, fmtPieces, itemName, planFoodLabel, type TapMode } from '@/lib/feed'
 import { ymd } from '@/lib/schedule'
 import { useFeedingStore } from '@/stores/feeding'
+import { useAuthStore } from '@/stores/auth'
 
 // ════════════════════════════════════════════════════════════════════
 //  แถบให้อาหารบนหน้ากล่องปู (ข้อ 4.6.8) — ปุ่มหลักทีละปุ่มตามช่วงของรอบ
@@ -75,6 +76,13 @@ async function onSwap(fromItemId: number, toItemId: number) {
 
 /** วันนี้ยังไม่มีรอบ (ไม่ได้ปิดรอบวันนี้ไปแล้ว) → ให้กด "เริ่มให้อาหารวันนี้" ได้เสมอ */
 const canStartToday = computed(() => !feeding.round && data.value?.last?.feedDate !== ymd(new Date()))
+const auth = useAuthStore()
+/** L4: สรุปแผนบนแถบ "วันเว้นวัน · 18:00 · สลับ หอย/ปลา 1 ชิ้น/ตัว · แก้แผน" (ตัวเลขแตะแล้วไปที่แก้) */
+const planLine = computed(() => {
+  const p = data.value?.plan
+  if (!auth.has('starter') || !p) return null
+  return { text: `${cycleLabel(p)} · ${p.timeOfDay} น. · ${planFoodLabel(items.value, p)}`, confirm: !!p.confirmNeeded }
+})
 
 /** ขั้นบันทึกการกิน: แตะกล่องแล้วได้อะไร (แบ่งอาหารแยกไปอยู่หลังลิงก์ — 3 ตัวเลือกเดิมงง) */
 const modeOptions = [
@@ -250,6 +258,21 @@ function toggleSplit() {
       </div>
     </div>
 
+    <!-- ระบบยังไม่มีปู: มีแผนแล้วแต่ยังไม่เปิดรอบ (backend ไม่เปิดรอบให้ระบบที่ไม่มีปู) -->
+    <div v-else-if="data.next && data.next.crabs === 0" class="fd-feed is-quiet">
+      <div class="fd-feed-head">
+        <span class="fd-feed-icon" aria-hidden="true">🍤</span>
+        <div class="min-w-0 flex-1">
+          <div class="fd-feed-title">แผนให้อาหารพร้อมแล้ว</div>
+          <div class="fd-feed-sub">เริ่มเตือนให้อาหารเมื่อมีปูในระบบ</div>
+        </div>
+      </div>
+      <div v-if="planLine" class="fd-plan-sum">
+        <span class="flex-1 min-w-0">{{ planLine.text }}</span>
+        <Button :label="planLine.confirm ? 'ตรวจแผน' : 'แก้แผน'" size="small" severity="secondary" text @click="router.push('/feed?action=plan')" />
+      </div>
+    </div>
+
     <!-- ยังไม่ถึงเวลา -->
     <div v-else-if="data.next" class="fd-feed is-quiet">
       <div class="fd-feed-head">
@@ -261,6 +284,10 @@ function toggleSplit() {
             {{ data.next.need }} {{ name(data.next.itemId)?.unit ?? 'ชิ้น' }}
           </div>
         </div>
+      </div>
+      <div v-if="planLine" class="fd-plan-sum">
+        <span class="flex-1 min-w-0">{{ planLine.text }}</span>
+        <Button :label="planLine.confirm ? 'ตรวจแผน' : 'แก้แผน'" size="small" severity="secondary" text @click="router.push('/feed?action=plan')" />
       </div>
       <div v-for="s in data.shortages" :key="s.itemId" class="fd-short">
         <i class="pi pi-exclamation-triangle" />
@@ -282,6 +309,13 @@ function toggleSplit() {
 </template>
 
 <style scoped lang="scss">
+.fd-plan-sum {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--text-color-secondary);
+}
 .fd-feed {
   display: flex;
   flex-direction: column;

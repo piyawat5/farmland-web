@@ -7,11 +7,15 @@ import type { WaterState } from '@/api/types'
 import ComboSelect from '@/components/ComboSelect.vue'
 import WaterBottle from './WaterBottle.vue'
 import { PARAM_UNITS, targetHint } from '@/lib/water'
+import { WATER_HELP } from '@/content/starter'
+import { useAuthStore } from '@/stores/auth'
 
 // ════════════════════════════════════════════════════════════════════
 //  ตั้งเกณฑ์ค่าน้ำทีเดียวทุกค่า (ครั้งแรก · ⚠ water_targets_missing)
 //  หน่วยแล้วแต่ชุดทดสอบของฟาร์ม (หยด / ppm …) — ค่าไหนไม่ได้วัด ปิดสวิตช์ไว้ (ไม่ขึ้นตอนบันทึก ไม่เตือน)
 //  ระบบใหม่ได้ค่ามาตรฐาน (mg/L) อยู่แล้ว · "ใช้ค่ามาตรฐาน" = เกณฑ์ + กฎของ 8 ค่าหลักกลับเป็นค่ามาตรฐาน
+//  L4 (สวิตช์ starter): เกณฑ์ที่ระบบตั้งให้ตอนสร้างระบบ (state.confirmNeeded) = โหมด "ตรวจเกณฑ์" มีคำอธิบายทีละค่า
+//  ปุ่ม "ใช้เกณฑ์นี้" = บันทึกเกณฑ์ (backend จดว่าตรวจแล้ว)
 // ════════════════════════════════════════════════════════════════════
 
 const visible = defineModel<boolean>('visible', { required: true })
@@ -19,6 +23,9 @@ const props = defineProps<{ systemId: number; state: WaterState }>()
 const emit = defineEmits<{ saved: [state: WaterState] }>()
 const toast = useToast()
 const confirm = useConfirm()
+const auth = useAuthStore()
+/** ตรวจเกณฑ์ที่ระบบตั้งไว้ให้ */
+const confirming = computed(() => auth.has('starter') && !!props.state.confirmNeeded)
 const resetting = ref(false)
 
 type Row = { id: number; key: string | null; name: string; color: string; min: number | null; max: number | null; unit: string; active: boolean }
@@ -67,7 +74,7 @@ async function save() {
       systemId: props.systemId,
       items: rows.value.map((r) => ({ id: r.id, min: r.min, max: r.max, unit: r.unit ?? '', active: r.active })),
     })
-    toast.add({ severity: 'success', summary: 'บันทึกเกณฑ์ค่าน้ำแล้ว', life: 2500 })
+    toast.add({ severity: 'success', summary: confirming.value ? 'ใช้เกณฑ์นี้แล้ว' : 'บันทึกเกณฑ์ค่าน้ำแล้ว', life: 2500 })
     visible.value = false
     emit('saved', st)
   } catch (e) {
@@ -79,10 +86,12 @@ async function save() {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" modal header="ตั้งเกณฑ์ค่าน้ำ" :style="{ width: '40rem' }" :breakpoints="{ '640px': '100vw' }">
+  <Dialog v-model:visible="visible" modal :header="confirming ? 'ตรวจเกณฑ์ค่าน้ำ' : 'ตั้งเกณฑ์ค่าน้ำ'" :style="{ width: '40rem' }" :breakpoints="{ '640px': '100vw' }">
     <div class="flex flex-col gap-3">
-      <p class="m-0 text-muted-color">ใส่ช่วงที่ต้องการของแต่ละค่า ตามหน่วยของชุดทดสอบที่ใช้ · ค่าไหนไม่ได้วัด ปิดสวิตช์ไว้</p>
-      <div class="fd-std">
+      <div v-if="confirming" class="fd-intro"><i class="pi pi-info-circle" /> {{ WATER_HELP.intro }}</div>
+      <p v-else class="m-0 text-muted-color">ใส่ช่วงที่ต้องการของแต่ละค่า ตามหน่วยของชุดทดสอบที่ใช้ · ค่าไหนไม่ได้วัด ปิดสวิตช์ไว้</p>
+      <!-- ตรวจเกณฑ์ที่ตั้งให้ = เป็นค่ามาตรฐานอยู่แล้ว (คำอธิบายบนสุดบอกเรื่องหน่วยแล้ว) -->
+      <div v-if="!confirming" class="fd-std">
         <span class="flex-1 text-sm text-muted-color">ค่ามาตรฐานใช้หน่วย mg/L · ชุดตรวจแบบนับหยดหรือหน่วยอื่น แก้ตัวเลขได้เลย</span>
         <Button label="ใช้ค่ามาตรฐาน" icon="pi pi-refresh" size="small" severity="secondary" outlined :loading="resetting" :disabled="saving" @click="useDefaults" />
       </div>
@@ -95,6 +104,7 @@ async function save() {
             <ToggleSwitch v-model="r.active" :aria-label="`วัด${r.name}`" />
           </label>
         </div>
+        <div v-if="confirming && r.key && WATER_HELP.params[r.key]" class="fd-trow-note">{{ WATER_HELP.params[r.key] }}</div>
         <div v-if="r.active" class="fd-trow-fields">
           <label class="fd-tfield">
             <span>ต่ำสุด</span>
@@ -116,12 +126,23 @@ async function save() {
     </div>
     <template #footer>
       <Button label="ยกเลิก" severity="secondary" text :disabled="saving || resetting" @click="visible = false" />
-      <Button label="บันทึกเกณฑ์" icon="pi pi-check" :disabled="rows.some(bad)" :loading="saving" @click="save" />
+      <Button :label="confirming ? 'ใช้เกณฑ์นี้' : 'บันทึกเกณฑ์'" icon="pi pi-check" :disabled="rows.some(bad)" :loading="saving" @click="save" />
     </template>
   </Dialog>
 </template>
 
 <style scoped lang="scss">
+.fd-intro {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  border-left: 4px solid var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-500) 10%, transparent);
+}
+.fd-trow-note {
+  margin-top: -0.2rem;
+  font-size: 0.9rem;
+  color: var(--text-color-secondary);
+}
 .fd-std {
   display: flex;
   align-items: center;

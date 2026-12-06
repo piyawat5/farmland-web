@@ -28,6 +28,8 @@ const wdb = {
   actions: [] as MAction[],
   seq: { param: 0, sub: 0, test: 0, action: 0 },
   seeded: false,
+  /** L4: ระบบที่เกณฑ์มาตรฐานรอตรวจ (สร้างใหม่ในเดโม) */
+  confirm: new Set<number>(),
 }
 
 // ⚠️ ต้องตรงกับ backend services/water/defaults.ts (ค่ามาตรฐาน mg/L · ที่มาอยู่ในไฟล์นั้น) · เดโม = ค่าน้ำแบบใหม่ (PARAMS_V2)
@@ -101,6 +103,9 @@ function ensure(systemId: number) {
   if (wdb.params.some((p) => p.systemId === systemId)) return
   applyDefaults(systemId)
 }
+
+// L4: สร้างระบบใหม่ = เกณฑ์ที่ตั้งให้รอตรวจ (เหมือน backend waterConfirmNeeded)
+systemHooks.created.push((systemId) => wdb.confirm.add(systemId))
 
 // เหมือน backend recalcAutoDoses: เปลี่ยนลิตร → "ค่าจะขึ้น" ของกฎใส่สารมาตรฐานคิดใหม่ (กฎที่แก้เองไม่แตะ)
 systemHooks.litersChanged = (systemId, liters) => {
@@ -215,6 +220,7 @@ function state(systemId: number): WaterState {
   return clone({
     params: paramsOf(systemId).map(shapeParam),
     substances: wdb.subs.filter((s) => s.active).map(({ id, name }) => ({ id, name })),
+    confirmNeeded: wdb.confirm.has(systemId),
     ...evaluate(systemId),
   })
 }
@@ -241,6 +247,10 @@ export function waterAttention(): AttentionItem[] {
   if (missing.length) {
     const n = missing.reduce((a, x) => a + x.n, 0)
     items.push({ key: 'water_targets_missing', level: 'setup', menu: 'water', target: 'water-targets', title: `${pre(missing.map((x) => x.name))}ยังไม่ได้ตั้งเกณฑ์ค่าน้ำ ${n} ค่า`, cta: 'ตั้งเกณฑ์', count: n, systemIds: missing.map((x) => x.id) })
+  }
+  const unconfirmed = farmDb.systems.filter((s) => wdb.confirm.has(s.id))
+  if (unconfirmed.length) {
+    items.push({ key: 'water_confirm', level: 'setup', menu: 'water', target: 'water-targets', title: `${pre(unconfirmed.map((x) => x.name))}ตรวจเกณฑ์ค่าน้ำที่ตั้งไว้ให้`, cta: 'ตรวจเกณฑ์', systemIds: unconfirmed.map((x) => x.id) })
   }
   if (noTest.length) {
     items.push({ key: 'water_first_test', level: 'setup', menu: 'water', target: 'water-record', title: `${pre(noTest.map((x) => x.name))}มีเกณฑ์ค่าน้ำแล้ว วัดค่าน้ำครั้งแรกเลย`, cta: 'บันทึกค่าน้ำ', systemIds: noTest.map((x) => x.id) })
@@ -406,12 +416,14 @@ export const mockWater: ApiClient['water'] = {
       const p = findParam(i.id)
       Object.assign(p, { min: i.min, max: i.max, active: i.active }, i.unit !== undefined ? { unit: i.unit.trim() } : {})
     }
+    wdb.confirm.delete(input.systemId)
     return state(input.systemId)
   },
   resetDefaults: async (systemId) => {
     await wait()
     assertSystem(systemId)
     applyDefaults(systemId)
+    wdb.confirm.delete(systemId)
     return state(systemId)
   },
   saveRule: async (paramId, when, input) => {

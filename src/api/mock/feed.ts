@@ -1,6 +1,7 @@
 import { ApiError, type ApiClient } from '../contract'
 import type { AttentionItem, EatResult, FeedCurrent, FeedForecast, FeedItem, FeedPattern, FeedRoundRow, PlanData, StockMove, StockQtyInput } from '../types'
-import { farmDb } from './farm'
+import { farmDb, systemHooks } from './farm'
+import { DEFAULT_PLAN, pickDefaultItems } from '@/lib/feed'
 import { addDays, dayPlan, feedTimeOn, startOfDay, ymd, type DayOverride } from '@/lib/feedCycle'
 import { analyzeFeeding, type AnCheck, type AnEntry } from '@/lib/feedAnalysis'
 
@@ -14,7 +15,7 @@ const clone = <T>(x: T): T => structuredClone(x)
 
 type MItem = { id: number; name: string; emoji: string | null; unit: string; qty: number; stockSet: boolean; active: boolean; sortOrder: number; piecesPerKg?: number | null }
 type MMove = { id: number; itemId: number; kind: 'BUY' | 'USE' | 'ADJUST'; qty: number; kg?: number | null; priceTHB: number | null; roundId: number | null; note: string | null; at: Date }
-type MPlan = { id: number; systemId: number; active: boolean; onDays: number; offDays: number; anchorDate: string; timeOfDay: string; pattern: FeedPattern; itemId: number | null; altItemId: number | null; piecesPerCrab: number; createdAt: Date }
+type MPlan = { id: number; systemId: number; active: boolean; onDays: number; offDays: number; anchorDate: string; timeOfDay: string; pattern: FeedPattern; itemId: number | null; altItemId: number | null; piecesPerCrab: number; confirmNeeded?: boolean; createdAt: Date }
 type MRound = { id: number; systemId: number; feedDate: string; dueAt: Date; status: 'OPEN' | 'DONE' | 'SKIPPED'; fedAt: Date | null; closedAt: Date | null; autoClosed: boolean; reviewPending: boolean }
 type MEntry = { roundId: number; crabId: number; boxId: number | null; itemId: number | null; pieces: number; result: EatResult }
 
@@ -185,12 +186,37 @@ export function feedSync(now = new Date()) {
     }
     if (!latest) continue
     if (fdb.rounds.some((r) => r.systemId === plan.systemId && r.feedDate >= latest!.date)) continue
+    // ระบบยังไม่มีปู = ไม่เปิดรอบ (L4 · เหมือน backend)
+    if (!aliveCrabs(plan.systemId).length) continue
     for (const r of fdb.rounds.filter((x) => x.systemId === plan.systemId && x.status === 'OPEN')) closeRound(r, true, now)
     const r: MRound = { id: ++fdb.seq.round, systemId: plan.systemId, feedDate: latest.date, dueAt: latest.dueAt, status: 'OPEN', fedAt: null, closedAt: null, autoClosed: false, reviewPending: false }
     fdb.rounds.push(r)
     snapshot(r.id, plan.systemId, latest.itemId, plan.piecesPerCrab)
   }
 }
+
+/** สร้างระบบใหม่ = แผนเริ่มต้นรอตรวจ (เหมือน backend createDefaultPlan · เดโมเปิดสวิตช์ starter) */
+systemHooks.created.push((systemId) => {
+  seed()
+  ensureItems()
+  const pick = pickDefaultItems([...fdb.items].filter((i) => i.active).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id))
+  if (!pick) return
+  fdb.plans.push({
+    id: ++fdb.seq.plan,
+    systemId,
+    active: true,
+    onDays: DEFAULT_PLAN.onDays,
+    offDays: DEFAULT_PLAN.offDays,
+    anchorDate: ymd(new Date()),
+    timeOfDay: DEFAULT_PLAN.timeOfDay,
+    pattern: pick.altItemId ? 'ALTERNATE' : 'SINGLE',
+    itemId: pick.itemId,
+    altItemId: pick.altItemId,
+    piecesPerCrab: DEFAULT_PLAN.piecesPerCrab,
+    confirmNeeded: true,
+    createdAt: new Date(),
+  })
+})
 
 /** พออีกกี่รอบ (เหมือน backend forecast) */
 function forecast(now = new Date()): Map<number, FeedForecast> {
@@ -256,8 +282,13 @@ export function feedAttention(): AttentionItem[] {
   // เหมือน backend: แผนต่อระบบ → จำนวนอาหารที่อยู่ในแผน (⚠ ที่ปุ่ม "ซื้อ" ของอาหารนั้น)
   const total = farmDb.systems.length
   const noPlan = farmDb.systems.filter((s) => !fdb.plans.some((p) => p.systemId === s.id))
+  const unconfirmed = farmDb.systems.filter((s) => fdb.plans.some((p) => p.systemId === s.id && p.confirmNeeded))
   if (noPlan.length) {
     items.push({ key: 'feeding_plan_missing', level: 'setup', menu: 'feed', target: 'feed-plan', title: `${total > 1 ? `${noPlan.map((s) => s.name).join(', ')}: ` : ''}ยังไม่ได้ตั้งแผนให้อาหาร`, cta: 'ตั้งแผน', systemIds: noPlan.map((s) => s.id) })
+  }
+  // L4: แผนเริ่มต้นที่ยังไม่ได้กด "ใช้แผนนี้"
+  if (unconfirmed.length) {
+    items.push({ key: 'feeding_plan_confirm', level: 'setup', menu: 'feed', target: 'feed-plan', title: `${total > 1 ? `${unconfirmed.map((s) => s.name).join(', ')}: ` : ''}ตรวจแผนให้อาหารที่ตั้งไว้ให้`, cta: 'ตรวจแผน', systemIds: unconfirmed.map((s) => s.id) })
   }
   const active = fdb.items.filter((i) => i.active)
   const inPlan = new Set(fdb.plans.flatMap((p) => [p.itemId, p.pattern === 'ALTERNATE' ? p.altItemId : null]).filter((x): x is number => x != null))
@@ -398,6 +429,7 @@ export const mockFeed: ApiClient['feed'] = {
       itemId: input.itemId,
       altItemId: input.pattern === 'ALTERNATE' ? (input.altItemId ?? null) : null,
       piecesPerCrab: input.piecesPerCrab,
+      confirmNeeded: false,
     }
     const p = fdb.plans.find((x) => x.systemId === input.systemId)
     if (p) Object.assign(p, data)

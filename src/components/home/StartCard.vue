@@ -3,11 +3,13 @@ import { computed } from 'vue'
 import AttentionMark from '@/components/AttentionMark.vue'
 import { useRouter } from 'vue-router'
 import { useAttentionStore } from '@/stores/attention'
+import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import HomeCard from './HomeCard.vue'
 
 // รายการ "เริ่มต้นใช้งาน" (ข้อ 4) — หายเองเมื่อทำครบทุกขั้น · ปุ่ม "ทำเลย" โชว์เฉพาะขั้นถัดไป (ไม่ให้ตาลาย)
 const attention = useAttentionStore()
+const auth = useAuthStore()
 const farm = useFarmStore()
 const router = useRouter()
 
@@ -16,14 +18,29 @@ type Step = { key: string; label: string; done: boolean; to?: string; target?: s
 // (เคยพลาด: อาหารใกล้หมดแล้วขั้น "ใส่จำนวนอาหารที่มี" กลับเป็นยังไม่ทำ)
 const has = (key: string) => attention.items.some((i) => i.key === key)
 // ลำดับตามแผน v2: ระบบปู → เกณฑ์ค่าน้ำ → วัดค่าน้ำครั้งแรก → แผนให้อาหาร → สต็อกอาหาร → ล็อตแรก → อีเมล
+// L4 (สวิตช์ starter): ระบบใหม่ได้เกณฑ์น้ำ + แผนอาหารตั้งไว้ให้ → ขั้นเป็น "ตรวจ…" (⚠ water_confirm / feeding_plan_confirm)
+// ระบบเดิมที่ยังไม่มีแผน = ยัง "ตั้งแผนให้อาหาร" (⚠ feeding_plan_missing)
 const steps = computed<Step[]>(() => {
   const noSystem = has('system_missing')
+  const starter = auth.has('starter')
   return [
     { key: 'account', label: 'สมัครและเปิดใช้งาน', done: true },
     { key: 'system', label: 'สร้างระบบปู', done: !noSystem, to: '/crabs?action=system', target: 'crabs-add-system' },
-    { key: 'water', label: 'ตั้งเกณฑ์ค่าน้ำ', done: !noSystem && !has('water_targets_missing'), to: '/water?action=targets', target: 'water-targets' },
+    {
+      key: 'water',
+      label: starter && !has('water_targets_missing') ? 'ตรวจเกณฑ์ค่าน้ำ (ตั้งไว้ให้แล้ว)' : 'ตั้งเกณฑ์ค่าน้ำ',
+      done: !noSystem && !has('water_targets_missing') && !has('water_confirm'),
+      to: '/water?action=targets',
+      target: 'water-targets',
+    },
     { key: 'water-test', label: 'วัดค่าน้ำครั้งแรก', done: !noSystem && !has('water_targets_missing') && !has('water_first_test'), to: '/water?action=record', target: 'water-record' },
-    { key: 'feed', label: 'ตั้งแผนให้อาหาร', done: !noSystem && !has('feeding_plan_missing'), to: '/feed?action=plan', target: 'feed-plan' },
+    {
+      key: 'feed',
+      label: starter && !has('feeding_plan_missing') ? 'ตรวจแผนให้อาหาร (ตั้งไว้ให้แล้ว)' : 'ตั้งแผนให้อาหาร',
+      done: !noSystem && !has('feeding_plan_missing') && !has('feeding_plan_confirm'),
+      to: '/feed?action=plan',
+      target: 'feed-plan',
+    },
     { key: 'stock', label: 'ใส่จำนวนอาหารที่มี', done: !noSystem && !has('feed_stock_missing'), to: '/feed', target: 'feed-stock-set' },
     { key: 'lot', label: 'รับปูล็อตแรก', done: !noSystem && !has('first_lot_missing'), to: '/crabs?action=intake', target: 'crabs-intake' },
     { key: 'email', label: 'ใส่อีเมลรับแจ้งเตือน', done: !has('notify_email_missing'), to: '/profile', target: 'profile-notify-email' },

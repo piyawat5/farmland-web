@@ -22,6 +22,21 @@ export const CYCLES: { onDays: number; offDays: number; label: string }[] = [
   { onDays: 1, offDays: 2, label: 'ให้ 1 วัน เว้น 2' },
 ]
 
+/**
+ * แผนเริ่มต้นตอนสร้างระบบ (L4 · สวิตช์ starter) · ⚠️ ต้องตรงกับ backend `services/feed/plan.service.ts DEFAULT_PLAN`
+ * ใช้เติมหน้าตั้งแผนของระบบที่ยังไม่มีแผน + เดโม
+ */
+export const DEFAULT_PLAN = { onDays: 1, offDays: 1, timeOfDay: '18:00', first: 'หอย', second: 'ปลา', piecesPerCrab: 1 } as const
+
+/** หอย + ปลา ตามชื่อ · ไม่มี = 2 อย่างแรกที่ยังใช้ · ไม่มีอาหารเลย = null (เหมือน backend pickDefaultItems) */
+export function pickDefaultItems(items: { id: number; name: string }[]) {
+  const by = (n: string) => items.find((i) => i.name.trim() === n)
+  const first = by(DEFAULT_PLAN.first) ?? items[0]
+  if (!first) return null
+  const second = by(DEFAULT_PLAN.second) ?? items.find((i) => i.id !== first.id)
+  return { itemId: first.id, altItemId: second && second.id !== first.id ? second.id : null }
+}
+
 export function cycleLabel(p: Pick<FeedingPlan, 'onDays' | 'offDays'>): string {
   const preset = CYCLES.find((c) => c.onDays === p.onDays && c.offDays === p.offDays)
   if (preset) return preset.label

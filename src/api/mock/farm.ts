@@ -132,8 +132,11 @@ function assertNameFree(name: string, exceptId?: number) {
   if (db.systems.some((s) => s.name === name && s.id !== exceptId)) throw new ApiError(`มีระบบชื่อ "${name}" แล้ว ตั้งชื่ออื่น`, 400)
 }
 
-/** mock/water ลงทะเบียนไว้: เปลี่ยนปริมาณน้ำ → คิดจำนวนสารในกฎมาตรฐานใหม่ (เหมือน backend recalcAutoDoses · ไม่ import ไขว้กัน) */
-export const systemHooks: { litersChanged?: (systemId: number, liters: number | null) => void } = {}
+/**
+ * mock/water ลงทะเบียนไว้: เปลี่ยนปริมาณน้ำ → คิดจำนวนสารในกฎมาตรฐานใหม่ (เหมือน backend recalcAutoDoses · ไม่ import ไขว้กัน)
+ * created: สร้างระบบใหม่ → mock/feed ใส่แผนเริ่มต้น · mock/water จดว่าเกณฑ์รอตรวจ (L4 · เดโมเปิดสวิตช์ starter)
+ */
+export const systemHooks: { litersChanged?: (systemId: number, liters: number | null) => void; created: ((systemId: number) => void)[] } = { created: [] }
 
 // ── ข้อมูลตั้งต้น ──
 function seed() {
@@ -401,6 +404,7 @@ export const mockFarm: Pick<ApiClient, 'systems' | 'contacts' | 'lots' | 'eggAi'
       const s: MSystem = { id: next('system'), name: input.name.trim(), layout: input.layout, ...shape, sortOrder: db.systems.length + 1, waterLiters: input.waterLiters ?? null }
       db.systems.push(s)
       createBoxes(s.id, s.layout, shape)
+      systemHooks.created.forEach((f) => f(s.id))
       return clone({ ...s, aliveCrabs: 0 })
     },
     update: async (id, input) => {

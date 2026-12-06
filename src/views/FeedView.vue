@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { FeedItem, FeedRoundRow, PlanData, PlanPreviewDay } from '@/api/types'
@@ -31,6 +32,9 @@ const router = useRouter()
 const toast = useToast()
 
 const plan = ref<PlanData | null>(null)
+const auth = useAuthStore()
+/** L4: แผนที่ระบบตั้งให้ตอนสร้างระบบ ยังไม่ได้ตรวจ */
+const confirmPlan = computed(() => auth.has('starter') && !!plan.value?.plan?.confirmNeeded)
 const items = ref<FeedItem[]>([])
 const rounds = ref<FeedRoundRow[]>([])
 const loading = ref(false)
@@ -165,9 +169,11 @@ const firstMarked = computed(() => {
           <div class="fd-plan-line"><i class="pi pi-calendar" /> {{ cycleLabel(plan.plan) }} · {{ plan.plan.timeOfDay }} น.</div>
           <div class="fd-plan-line"><span aria-hidden="true">{{ name(plan.plan.itemId)?.emoji ?? '🍤' }}</span> {{ planFoodLabel(items, plan.plan) }}</div>
           <div class="fd-plan-line text-muted-color"><i class="pi pi-info-circle" /> ปู {{ plan.crabs ?? 0 }} ตัว · ใช้รอบละ {{ (plan.crabs ?? 0) * plan.plan.piecesPerCrab }} ชิ้น</div>
+          <div v-if="confirmPlan" class="fd-plan-line fd-plan-confirm"><i class="pi pi-star" /> ระบบตั้งแผนนี้ไว้ให้ ตรวจแล้วกด "ใช้แผนนี้"</div>
           <div>
-            <AttentionMark k="feed-plan">
-              <Button label="แก้แผน" icon="pi pi-pencil" severity="secondary" outlined @click="planOpen = true" />
+            <AttentionMark k="feed-plan" :bubble="confirmPlan">
+              <Button v-if="confirmPlan" label="ตรวจแผน" icon="pi pi-check-square" @click="planOpen = true" />
+              <Button v-else label="แก้แผน" icon="pi pi-pencil" severity="secondary" outlined @click="planOpen = true" />
             </AttentionMark>
           </div>
         </div>
@@ -328,6 +334,11 @@ const firstMarked = computed(() => {
   padding: 1rem;
   border-radius: 1rem;
   background: color-mix(in srgb, var(--p-primary-500) 8%, transparent);
+}
+.fd-plan-confirm {
+  font-size: 1rem !important;
+  font-weight: 600;
+  color: var(--p-primary-color);
 }
 .fd-plan-line {
   display: flex;

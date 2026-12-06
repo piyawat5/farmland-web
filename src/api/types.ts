@@ -44,7 +44,7 @@ export interface Me {
 }
 
 /** สวิตช์ของใหม่ (L2 · docs/beginner-plan.md ข้อ 9) — ต้องตรงกับ backend services/features.service.ts */
-export type FeatureKey = 'water_v2' | 'egg_compare' | 'tips'
+export type FeatureKey = 'water_v2' | 'egg_compare' | 'tips' | 'starter'
 export type FeatureMode = 'off' | 'admin' | 'all'
 export interface FeatureRow {
   key: FeatureKey
@@ -600,6 +600,8 @@ export interface FeedingPlan {
   itemId: number | null
   altItemId: number | null
   piecesPerCrab: number
+  /** L4: แผนเริ่มต้นที่ระบบตั้งให้ ยังไม่ได้กด "ใช้แผนนี้" */
+  confirmNeeded?: boolean
 }
 
 export interface PlanPreviewDay {
@@ -775,6 +777,8 @@ export interface WaterAdvice {
 export interface WaterState {
   /** ค่าน้ำแบบใหม่เปิดให้คนนี้ (ใช้ตัวนี้ตัดสิน ไม่ใช่ me.features · ค่าที่ backend ใช้คิดจริง) */
   v2?: boolean
+  /** L4: เกณฑ์มาตรฐานที่ระบบตั้งให้ตอนสร้างระบบ ยังไม่ได้กด "ใช้เกณฑ์นี้" */
+  confirmNeeded?: boolean
   params: WaterParam[]
   substances: { id: number; name: string }[]
   lastTest: { id: number; testedAt: string } | null

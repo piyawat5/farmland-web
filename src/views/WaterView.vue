@@ -16,6 +16,7 @@ import ZoneNotes from '@/components/water/ZoneNotes.vue'
 import { fmtDayLong, fmtTime, relDay } from '@/lib/date'
 import { STATUS_TEXT, ZONE_SEVERITY, ZONE_TEXT, assess, fmtAdj, fmtNum, hasTarget, isPending, rangeText, shortName, type ParamLite } from '@/lib/water'
 import { useAttentionStore } from '@/stores/attention'
+import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import { useRemindersStore } from '@/stores/reminders'
 
@@ -97,6 +98,9 @@ const active = computed(() => state.value?.params.filter((p) => p.active) ?? [])
 const hidden = computed(() => state.value?.params.filter((p) => !p.active) ?? [])
 const latestOf = (id: number): WaterLatest | null => state.value?.latest.find((l) => l.paramId === id) ?? null
 const missing = computed(() => active.value.filter((p) => !hasTarget(p)).length)
+const auth = useAuthStore()
+/** L4: เกณฑ์มาตรฐานที่ระบบตั้งให้ตอนสร้างระบบ ยังไม่ได้ตรวจ */
+const confirmTargets = computed(() => auth.has('starter') && !!state.value?.confirmNeeded)
 const pending = computed(() => state.value?.advice.filter(isPending).length ?? 0)
 const paramOf = (id: number) => state.value?.params.find((p) => p.id === id) ?? null
 
@@ -229,6 +233,19 @@ const chipsOf = (t: WaterTestRow) => {
         </div>
         <AttentionMark k="water-targets" bubble>
           <Button label="ตั้งเกณฑ์ค่าน้ำ" icon="pi pi-sliders-h" @click="targetsOpen = true" />
+        </AttentionMark>
+      </div>
+      <!-- ตั้งเกณฑ์มาตรฐานไว้ให้แล้ว ยังไม่ได้ตรวจ (L4) -->
+      <div v-else-if="confirmTargets" class="card fd-section fd-setup">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl" aria-hidden="true">🎯</span>
+          <div class="flex-1 min-w-0">
+            <div class="text-lg font-semibold">ตั้งเกณฑ์มาตรฐานไว้ให้แล้ว</div>
+            <div class="text-muted-color">ดูว่าตรงกับชุดตรวจที่คุณใช้ แล้วกด "ใช้เกณฑ์นี้"</div>
+          </div>
+        </div>
+        <AttentionMark k="water-targets" bubble>
+          <Button label="ตรวจเกณฑ์ค่าน้ำ" icon="pi pi-check-square" @click="targetsOpen = true" />
         </AttentionMark>
       </div>
 
