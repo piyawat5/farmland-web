@@ -5,6 +5,7 @@ import { api, errorMessage } from '@/api'
 import type { CrabBox, LotSummary } from '@/api/types'
 import SelectOrCreate from '@/components/SelectOrCreate.vue'
 import { useFarmStore } from '@/stores/farm'
+import { useAuthStore } from '@/stores/auth'
 import { checkProblem, draftToInput, emptyDraft, type CheckDraft } from '@/lib/checkDraft'
 import { boxLabel } from '@/lib/farm'
 import { fmtDayLong, fmtDayShort } from '@/lib/date'
@@ -19,6 +20,7 @@ const box = defineModel<CrabBox | null>('box', { required: true })
 const emit = defineEmits<{ added: [crabId: number] }>()
 
 const farm = useFarmStore()
+const auth = useAuthStore()
 const toast = useToast()
 
 const NEW_LOT = -1
@@ -60,7 +62,7 @@ const lotOptions = computed(() => [
 
 const occupied = computed(() => (box.value ? (farm.grid?.crabs ?? []).filter((c) => c.boxId === box.value!.id).length : 0))
 const title = computed(() => (box.value && farm.grid ? `กล่อง ${boxLabel(farm.grid.system.layout, box.value.side, box.value.code)}` : ''))
-const problem = computed(() => checkProblem(draft.value, pick.value.type))
+const problem = computed(() => checkProblem(draft.value, pick.value.type, { unit: auth.weightUnit }))
 // ปูที่ยังไม่ได้ชั่ง/ถ่ายรูปก็เพิ่มได้ (อาจแค่ย้ายมาใส่ก่อน)
 const hasCheck = computed(() => draft.value.weightG != null || draft.value.pct != null || !!draft.value.photo || !!draft.value.note.trim())
 

@@ -306,6 +306,8 @@ function allocate(lotId: number) {
 function assertCheck(type: CrabType, c: CheckInput) {
   if (c.weightG == null && c.pct == null && !c.photoUrl && !c.note?.trim()) throw new ApiError('ใส่อย่างน้อย 1 อย่าง: น้ำหนัก, %, รูป หรือโน้ต', 400)
   if (c.photoUrl && type !== 'SOFT' && c.pct == null) throw new ApiError(type === 'EGG' ? 'มีรูปใหม่แล้ว ใส่ % ไข่ด้วย' : 'มีรูปใหม่แล้ว ใส่ % เนื้อด้วย', 400)
+  // เหมือน backend zod weightG positive().max(5000)
+  if (c.weightG != null && (c.weightG <= 0 || c.weightG > 5000)) throw new ApiError('ข้อมูลไม่ถูกต้อง', 400)
 }
 const findCrab = (id: number) => {
   const c = db.crabs.find((x) => x.id === id && !x.deleted)

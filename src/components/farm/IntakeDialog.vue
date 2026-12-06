@@ -216,7 +216,7 @@ async function goNext(done: string, after: CrabBox | null) {
   topEl.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 }
 
-const problem = computed(() => checkProblem(draft.value, pick.value.type, { requireWeight: true }))
+const problem = computed(() => checkProblem(draft.value, pick.value.type, { requireWeight: true, unit: auth.weightUnit }))
 
 async function saveEdit() {
   const ed = editing.value

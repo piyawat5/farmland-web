@@ -106,7 +106,7 @@ function startEditCheck(c: CrabCheck) {
   editingCheckId.value = c.id
   mode.value = 'editCheck'
 }
-const problem = computed(() => (crab.value ? checkProblem(draft.value, crab.value.type) : null))
+const problem = computed(() => (crab.value ? checkProblem(draft.value, crab.value.type, { unit: auth.weightUnit }) : null))
 
 async function saveCheck() {
   if (!crab.value || problem.value || busy.value) return

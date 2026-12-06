@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, ApiError, errorMessage } from '@/api'
 import type { CrabType, EggEstimate, UploadedImage } from '@/api/types'
-import type { CheckDraft } from '@/lib/checkDraft'
+import { weightProblem, type CheckDraft } from '@/lib/checkDraft'
 import { CONFIDENCE_LABEL, eggAiEnabled } from '@/lib/eggAi'
 import { pctLabel } from '@/lib/farm'
 import { fmtDayLong } from '@/lib/date'
@@ -151,7 +151,7 @@ const today = new Date()
     <!-- น้ำหนัก -->
     <div class="flex flex-col gap-1">
       <span class="fd-label">น้ำหนัก<span v-if="requireWeight" class="text-red-500"> *</span></span>
-      <WeightInput v-model="weight" :invalid="requireWeight && weight == null" />
+      <WeightInput v-model="weight" :invalid="(requireWeight && weight == null) || !!weightProblem(weight)" />
     </div>
 
     <!-- % ไข่ / % เนื้อ -->
