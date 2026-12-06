@@ -62,7 +62,7 @@ const me: Me = {
     trial: false,
   },
   // เดโมเปิดของใหม่ทุกอย่าง (ไม่ใช่ข้อมูลลูกค้า · ไว้ลอง/โชว์) · ตัวจริงเปิดให้แอดมินก่อนที่หลังบ้าน
-  features: ['water_v2', 'egg_compare', 'tips', 'starter'],
+  features: ['water_v2', 'egg_compare', 'tips', 'starter', 'tips_history'],
 }
 
 const TOKEN = { accessToken: 'demo-access', refreshToken: 'demo-refresh' }
@@ -150,7 +150,7 @@ export const mockApi: ApiClient = {
 
   ...mockFarm,
   crabs: { ...mockFarm.crabs, deathFacts },
-  tips: { list: listTips },
+  tips: { list: () => listTips(me.uiPrefs as Record<string, unknown> | null) },
 
   reminders: mockReminders,
 

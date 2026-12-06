@@ -261,6 +261,14 @@ function forecast(now = new Date()): Map<number, FeedForecast> {
 }
 
 // ── ให้ mock แจ้งเตือนใช้ ──
+/** การ์ดแนะนำ L5 (mock/tips.ts): รอบที่ปิดแล้วตั้งแต่วันที่ `since` ใหม่ → เก่า (แบบเดียวกับ backend) */
+export function roundsForTips(systemId: number, since: string) {
+  return fdb.rounds
+    .filter((r) => r.systemId === systemId && r.status === 'DONE' && r.feedDate >= since)
+    .sort((a, b) => b.feedDate.localeCompare(a.feedDate) || b.id - a.id)
+    .map((r) => ({ id: r.id, feedDate: r.feedDate, entries: fdb.entries.filter((e) => e.roundId === r.id).map((e) => ({ crabId: e.crabId, result: e.result })) }))
+}
+
 export function openUnfedRounds() {
   feedSync()
   return fdb.rounds.filter((r) => r.status === 'OPEN' && !r.fedAt).map((r) => ({ systemId: r.systemId, dueAt: r.dueAt }))

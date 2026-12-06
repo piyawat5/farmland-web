@@ -5,6 +5,7 @@ import { useToast } from 'primevue/usetoast'
 import { api, errorMessage } from '@/api'
 import type { WaterLatest, WaterParam, WaterState, WaterTestRow } from '@/api/types'
 import AttentionMark from '@/components/AttentionMark.vue'
+import TipCards from '@/components/learn/TipCards.vue'
 import AdviceList from '@/components/water/AdviceList.vue'
 import ParamSheet from '@/components/water/ParamSheet.vue'
 import RecordDialog from '@/components/water/RecordDialog.vue'
@@ -19,6 +20,7 @@ import { useAttentionStore } from '@/stores/attention'
 import { useAuthStore } from '@/stores/auth'
 import { useFarmStore } from '@/stores/farm'
 import { useRemindersStore } from '@/stores/reminders'
+import { useTipsStore } from '@/stores/tips'
 
 // ════════════════════════════════════════════════════════════════════
 //  น้ำ (P5 · ข้อ 4.10) — แทน "สูตรปรุงน้ำ" + "คลังสาร" ของ v1
@@ -30,6 +32,7 @@ import { useRemindersStore } from '@/stores/reminders'
 const farm = useFarmStore()
 const attention = useAttentionStore()
 const reminders = useRemindersStore()
+const tips = useTipsStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -57,6 +60,8 @@ async function load() {
     state.value = st
     tests.value = ts
     hasMore.value = ts.length === PAGE
+    // การ์ดแนะนำ L5 (อัลคาไลน์ต่ำติด · ค่าแกว่ง ฯลฯ) คิดจากผลวัด → โหลดใหม่ทุกครั้งที่ผลวัดเปลี่ยน
+    void tips.load()
   } catch (e) {
     toast.add({ severity: 'error', summary: errorMessage(e), life: 4000 })
   } finally {
@@ -290,6 +295,9 @@ const chipsOf = (t: WaterTestRow) => {
           <AdviceList :state="state" @changed="afterChange" @rule="openSheet" />
         </template>
       </div>
+
+      <!-- การ์ดแนะนำจากผลวัดย้อนหลัง (L5) -->
+      <TipCards :system-id="farm.current?.id ?? null" place="water" />
 
       <!-- แท็บ -->
       <SelectButton

@@ -3,6 +3,8 @@
 //  วันที่มาเป็น ISO string · เงินเป็น number (บาท) · น้ำหนักเป็นกรัม
 // ════════════════════════════════════════════════════════════════════
 
+import type { HistoryTipKey } from '@/lib/tipDetect'
+
 export type Role = 'ADMIN' | 'USER'
 export type WeightUnit = 'KHIT' | 'GRAM'
 export type OAuthProvider = 'GOOGLE' | 'LINE' | 'FACEBOOK'
@@ -44,7 +46,7 @@ export interface Me {
 }
 
 /** สวิตช์ของใหม่ (L2 · docs/beginner-plan.md ข้อ 9) — ต้องตรงกับ backend services/features.service.ts */
-export type FeatureKey = 'water_v2' | 'egg_compare' | 'tips' | 'starter'
+export type FeatureKey = 'water_v2' | 'egg_compare' | 'tips' | 'starter' | 'tips_history'
 export type FeatureMode = 'off' | 'admin' | 'all'
 export interface FeatureRow {
   key: FeatureKey
@@ -52,15 +54,17 @@ export interface FeatureRow {
   mode: FeatureMode
 }
 
-/** การ์ดแนะนำ (L3) — ต้องตรงกับ backend services/learn/tips.service.ts · ข้อความอยู่ content/tips.ts */
-export type TipKey = 'new-system' | 'new-lot'
+/** การ์ดแนะนำ (L3 + L5) — ต้องตรงกับ backend services/learn/tips.service.ts · ข้อความอยู่ content/tips.ts */
+export type TipKey = 'new-system' | 'new-lot' | HistoryTipKey
 export interface Tip {
-  /** ไม่ซ้ำ ใช้จำว่าปิดแล้ว (uiPrefs.tips) เช่น "new-lot:123" */
+  /** ไม่ซ้ำ ใช้จำว่าปิดแล้ว (uiPrefs.tips) เช่น "new-lot:123" · L5 = "<เรื่อง>:<ระบบหรือปู>:<จุดเริ่มเหตุการณ์>" */
   id: string
   key: TipKey
   /** ระบบที่เกี่ยว · โชว์เฉพาะตอนเลือกระบบนั้นอยู่ */
   systemIds: number[]
-  /** new-system { ageDays } · new-lot { days, count } */
+  /** การ์ดของปูรายตัว (L5: ไม่กินหลายรอบ · % ไข่ไม่ขึ้น) */
+  crabIds?: number[]
+  /** new-system { ageDays } · new-lot { days, count } · L5 ดู lib/tipDetect.ts */
   facts: Record<string, number | string | null>
 }
 

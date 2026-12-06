@@ -1,12 +1,15 @@
 import { ApiError } from '../contract'
 import type { DeathFacts, Tip } from '../types'
 import { dayOffset } from '@/lib/date'
+import { addDays, ymd } from '@/lib/feedCycle'
+import { daysBetween, detectEggStall, detectFeeding, detectWater } from '@/lib/tipDetect'
 import { farmDb } from './farm'
-import { mockWater } from './water'
+import { roundsForTips } from './feed'
+import { mockWater, waterForTips } from './water'
 
 // ════════════════════════════════════════════════════════════════════
-//  เดโม: การ์ดแนะนำ + ป๊อปอัปปูตาย (L3) — กติกาเดียวกับ backend services/learn/tips.service.ts
-//  ⚠️ ตัวเลขชุดเดียวกับ backend services/learn/rules.ts แก้ที่หนึ่งต้องแก้อีกที่
+//  เดโม: การ์ดแนะนำ + ป๊อปอัปปูตาย (L3) + ตัวตรวจย้อนหลัง (L5) — กติกาเดียวกับ backend services/learn/tips.service.ts
+//  ⚠️ ตัวเลขชุดเดียวกับ backend services/learn/rules.ts แก้ที่หนึ่งต้องแก้อีกที่ · ตัวตรวจ L5 = lib/tipDetect.ts (สำเนาของ backend)
 // ════════════════════════════════════════════════════════════════════
 
 const TIP_RULES = {
@@ -16,6 +19,18 @@ const TIP_RULES = {
   waterStaleDays: 3,
   firstLots: 2,
   newLotCardDays: 7,
+  // ── L5 ──
+  alkLowTests: 2,
+  swing: { PH: 0.5, SAL: 3, TEMP: 3 },
+  swingWithinDays: 7,
+  waterFreshDays: 14,
+  waterStaleCardDays: 7,
+  groupRefuse: { pct: 30, minCrabs: 2 },
+  crabRefuseRounds: 3,
+  intakeGraceDays: 3,
+  feedFreshDays: 7,
+  eggStall: { checks: 3, minSpanDays: 14, belowPct: 80 },
+  repeatDays: 14,
 } as const
 
 /** วันที่ผ่านมาแล้ว (นับเป็นวัน) */
@@ -29,7 +44,12 @@ function systemAge(systemId: number): number {
   return lots.length ? Math.max(...lots.map((l) => daysAgo(l.createdAt))) : 0
 }
 
-export async function listTips(): Promise<Tip[]> {
+export async function listTips(prefs?: Record<string, unknown> | null): Promise<Tip[]> {
+  return [...firstTips(), ...historyTips(prefs)]
+}
+
+/** L3: ระบบแรก + 2 ล็อตแรก */
+function firstTips(): Tip[] {
   const tips: Tip[] = []
   const first = farmDb.systems[0]
   if (first) {
@@ -45,6 +65,40 @@ export async function listTips(): Promise<Tip[]> {
     tips.push({ id: `new-lot:${l.id}`, key: 'new-lot', systemIds: [...new Set(crabs.map((c) => c.systemId))], facts: { days, count: crabs.length } })
   }
   return tips
+}
+
+/** L5: ตัวตรวจย้อนหลัง (ค่าน้ำ · บันทึกการกิน · % ไข่) แบบเดียวกับ backend historyTips */
+function historyTips(prefs?: Record<string, unknown> | null): Tip[] {
+  const now = new Date()
+  const since = ymd(addDays(now, -30))
+  const boxCode = (id: number | null) => farmDb.boxes.find((b) => b.id === id)?.code ?? null
+  const out: Tip[] = []
+  for (const s of farmDb.systems) {
+    const aliveCrabs = farmDb.crabs.filter((c) => c.systemId === s.id && c.status === 'ALIVE' && !c.deleted).length
+    out.push(...detectWater({ systemId: s.id, systemAgeDays: systemAge(s.id), aliveCrabs, v2: true, ...waterForTips(s.id) }, now, TIP_RULES))
+    const rounds = roundsForTips(s.id, since)
+    const ids = new Set(rounds.flatMap((r) => r.entries.map((e) => e.crabId)))
+    const crabs = farmDb.crabs
+      .filter((c) => ids.has(c.id) && !c.deleted)
+      .map((c) => ({ id: c.id, name: c.name, box: boxCode(c.boxId), systemId: c.systemId, alive: c.status === 'ALIVE', receivedAt: farmDb.lots.find((l) => l.id === c.lotId)!.receivedAt }))
+    out.push(...detectFeeding({ systemId: s.id, rounds, crabs }, now, TIP_RULES))
+  }
+  for (const c of farmDb.crabs) {
+    if (c.type !== 'EGG' || c.status !== 'ALIVE' || c.deleted) continue
+    const checks = farmDb.checks
+      .filter((k) => k.crabId === c.id && k.pct != null)
+      .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt) || b.id - a.id)
+      .slice(0, 12)
+      .map((k) => ({ id: k.id, checkedAt: k.checkedAt, pct: k.pct! }))
+    const t = detectEggStall({ crabId: c.id, systemId: c.systemId, name: c.name, box: boxCode(c.boxId), checks }, TIP_RULES)
+    if (t) out.push(t)
+  }
+  // ซ่อนเรื่องเดียวกัน (ระบบ/ปูเดียวกัน) ไปไม่ถึง repeatDays วัน = ยังไม่ขึ้น
+  const hidden = ((prefs ?? {}).tips ?? {}) as Record<string, string>
+  return out.filter((t) => {
+    const group = t.id.slice(0, t.id.lastIndexOf(':') + 1)
+    return !Object.entries(hidden).some(([id, at]) => id !== t.id && id.startsWith(group) && typeof at === 'string' && daysBetween(now, at) < TIP_RULES.repeatDays)
+  })
 }
 
 export async function deathFacts(crabId: number): Promise<DeathFacts> {

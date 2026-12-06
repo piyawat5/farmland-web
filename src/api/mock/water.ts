@@ -150,6 +150,20 @@ function seed() {
   wdb.actions.push({ id: ++wdb.seq.action, systemId: sysId, testId: t17.id, paramId: p('ALK').id, substanceId: sub('เบกกิ้งโซดา'), amount: 2, unit: 'ช้อนแกง', label: 'ใส่เบกกิ้งโซดา 2 ช้อนแกง · ละลายน้ำก่อนแล้วค่อยๆ เติม', at: atTime(addDays(today, -17), '10:00') })
 }
 
+/** การ์ดแนะนำ L5 (mock/tips.ts): ค่าที่วัดอยู่ + ผลวัด 20 ครั้งล่าสุด ใหม่ → เก่า (แบบเดียวกับ backend) */
+export function waterForTips(systemId: number) {
+  seed()
+  ensure(systemId)
+  return {
+    params: paramsOf(systemId)
+      .filter((p) => p.active)
+      .map((p) => ({ id: p.id, key: p.key, name: p.name, unit: p.unit, min: p.min, max: p.max })),
+    tests: testsOf(systemId)
+      .slice(0, 20)
+      .map((t) => ({ id: t.id, testedAt: t.testedAt, readings: t.readings })),
+  }
+}
+
 function assertSystem(id: number) {
   if (!farmDb.systems.some((s) => s.id === id)) throw new ApiError('ไม่พบระบบปูนี้', 404)
   seed()

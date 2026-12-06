@@ -13,6 +13,7 @@ import { fmtDayLong, relDay } from '@/lib/date'
 import { fmtBaht, fmtWeight } from '@/lib/format'
 import { openPhotos, type ViewerPhoto } from '@/lib/photoViewer'
 import CheckFields from './CheckFields.vue'
+import TipCards from '@/components/learn/TipCards.vue'
 
 // ════════════════════════════════════════════════════════════════════
 //  ป๊อปอัปปู (ข้อ 4.6.13)
@@ -269,6 +270,9 @@ function removeCrab() {
           <Button label="ไม่ได้ตาย (กดผิด)" size="small" severity="secondary" @click="markDead(false)" />
         </div>
       </Message>
+
+      <!-- การ์ดแนะนำของปูตัวนี้ (L5: ไม่กินหลายรอบ · % ไข่ไม่ขึ้น) -->
+      <TipCards v-if="crab.status === 'ALIVE'" :system-id="crab.systemId" place="crab" :crab-id="crab.id" />
 
       <!-- ล่าสุด -->
       <div class="fd-latest">

@@ -112,9 +112,10 @@ watch(
   () => (side.value = 'FRONT'),
 )
 
-// การ์ดแนะนำ (L3): ระบบแรก/ล็อตแรก · โหลดใหม่เมื่อจำนวนระบบ/ปูเปลี่ยน (สร้างระบบ · รับปูเข้า)
+// การ์ดแนะนำ (L3 + L5): โหลดใหม่เมื่อผังโหลดใหม่ (สร้างระบบ · รับปูเข้า · เช็คปู · ปูตาย)
+// และเมื่อรอบให้อาหารที่เปิดอยู่เปลี่ยน (ปิดรอบ = ตัวตรวจ "ไม่กิน" ดูรอบที่เพิ่งปิด)
 watch(
-  () => [farm.systems.length, farm.grid?.crabs.length ?? -1, tips.enabled],
+  () => [farm.systems.length, farm.grid, tips.enabled, feeding.round?.id ?? 0],
   () => void tips.load(),
   { immediate: true },
 )
@@ -461,8 +462,8 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
       <WaterStatusBar :system-id="farm.current.id" class="mt-3" data-tour="water-status" />
     </div>
 
-    <!-- การ์ดแนะนำ (L3) -->
-    <TipCards :system-id="farm.current.id" />
+    <!-- การ์ดแนะนำ (L3 + L5) · แตะชื่อปูในการ์ด = เปิดปูตัวนั้น -->
+    <TipCards :system-id="farm.current.id" place="crabs" @crab="(id) => (crabId = id)" />
 
     <!-- โหมดขาย (P6) -->
     <SellBar
