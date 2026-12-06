@@ -77,7 +77,7 @@ async function onSwap(fromItemId: number, toItemId: number) {
 /** วันนี้ยังไม่มีรอบ (ไม่ได้ปิดรอบวันนี้ไปแล้ว) → ให้กด "เริ่มให้อาหารวันนี้" ได้เสมอ */
 const canStartToday = computed(() => !feeding.round && data.value?.last?.feedDate !== ymd(new Date()))
 const auth = useAuthStore()
-/** L4: สรุปแผนบนแถบ "วันเว้นวัน · 18:00 · สลับ หอย/ปลา 1 ชิ้น/ตัว · แก้แผน" (ตัวเลขแตะแล้วไปที่แก้) */
+/** L4: สรุปแผนบนแถบ "วันเว้นวัน · 18:00 · ปลา 1 ชิ้น/ตัว · แก้แผน" (ตัวเลขแตะแล้วไปที่แก้) */
 const planLine = computed(() => {
   const p = data.value?.plan
   if (!auth.has('starter') || !p) return null
