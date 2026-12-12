@@ -689,7 +689,7 @@ defineExpose({ x: walk.x, y: walk.y, facing: walk.facing, recenter })
   overflow: hidden;
 }
 .farm-box-full {
-  background: #0f766e;
+  background: #7e5433;
   color: #fff;
 }
 .farm-side-label {

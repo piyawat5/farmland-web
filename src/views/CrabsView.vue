@@ -725,7 +725,7 @@ const place = (b: CrabBox) => (grid.value ? boxLabel(grid.value.system.layout, b
   font-size: 1.05rem;
 }
 
-// ด้านหน้า = สีหลัก (teal) · ด้านหลัง = ม่วง: สีตัวหนังสือของปุ่มที่เลือก + ขอบบนของผัง
+// ด้านหน้า = สีหลัก · ด้านหลัง = ม่วง: สีตัวหนังสือของปุ่มที่เลือก + ขอบบนของผัง
 .fd-side {
   --side: var(--p-primary-color);
   &.is-back {

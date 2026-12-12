@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // ปุ่มใหญ่ไปแต่ละเมนู (จากหน้าแรกเดิม P1)
 const tiles = [
-  { label: 'กล่องปู', icon: 'pi-th-large', to: '/crabs', color: '#0d9488' },
+  { label: 'กล่องปู', icon: 'pi-th-large', to: '/crabs', color: '#7E5433' },
   { label: 'น้ำ', icon: 'pi-wave-pulse', to: '/water', color: '#0284c7' },
   { label: 'อาหารปู', icon: 'pi-shopping-bag', to: '/feed', color: '#ea580c' },
   { label: 'แจ้งเตือน', icon: 'pi-bell', to: '/reminders', color: '#dc2626' },

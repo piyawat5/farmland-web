@@ -51,8 +51,8 @@ const theme = useAppTheme()
   height: 2.75rem;
   border-radius: 999px;
   border: 0;
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: var(--fd-on-bar-soft);
+  color: var(--fd-on-bar);
   cursor: pointer;
   font-size: 1.15rem;
 }
@@ -80,7 +80,7 @@ const theme = useAppTheme()
   margin-top: 1.25rem;
   display: flex;
   gap: 0.5rem;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--fd-on-bar-muted);
   font-size: 0.9rem;
 
   a {

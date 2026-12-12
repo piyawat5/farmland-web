@@ -60,9 +60,9 @@ function addNew() {
   min-height: 2.5rem;
   padding: 0 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  border: 1px solid var(--fd-on-bar-line);
+  background: var(--fd-on-bar-soft);
+  color: var(--fd-on-bar);
   font: inherit;
   cursor: pointer;
 
@@ -72,7 +72,12 @@ function addNew() {
   }
 }
 
-.fd-switch-warn,
+.fd-switch-warn {
+  color: var(--fd-on-bar-warn);
+  font-size: 0.85rem;
+}
+/* ในเมนูที่เปิดลงมา (พื้นการ์ด ไม่ใช่แถบบน) */
+.fd-switch-menu .fd-switch-warn,
 .fd-switch-row.is-active .pi.fd-switch-warn {
   color: #f59e0b;
   font-size: 0.85rem;

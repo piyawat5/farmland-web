@@ -321,8 +321,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   gap: 0.75rem;
   padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) max(1rem, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 1rem)
     max(1rem, env(safe-area-inset-left, 0px));
-  background: #0b1514;
-  color: #e6f2f0;
+  background: #1a1512;
+  color: #f3efea;
 }
 .fd-voice-top {
   display: flex;
@@ -339,15 +339,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     display: block;
     font-size: 0.9rem;
     font-weight: 400;
-    color: #8fb0ab;
+    color: #b09881;
   }
 }
 .fd-voice-btn {
   width: 3.25rem;
   height: 3.25rem;
   border-radius: 999px;
-  border: 1px solid #24403c;
-  background: #13211f;
+  border: 1px solid #463a30;
+  background: #28211c;
   color: inherit;
   font-size: 1.2rem;
   cursor: pointer;
@@ -358,21 +358,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   &.is-main {
     width: 4.5rem;
     height: 4.5rem;
-    background: #2dd4bf;
-    color: #062320;
+    background: #ffe4c1;
+    color: #2c1e14;
     font-size: 1.6rem;
   }
 }
 .fd-voice-progress {
   height: 0.4rem;
   border-radius: 999px;
-  background: #24403c;
+  background: #463a30;
   overflow: hidden;
 
   i {
     display: block;
     height: 100%;
-    background: #2dd4bf;
+    background: #ffe4c1;
     transition: width 0.3s;
   }
 }
@@ -410,7 +410,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   gap: 0.75rem;
   padding: 0.9rem;
   border-radius: 0.9rem;
-  background: #13211f;
+  background: #28211c;
 
   label {
     display: flex;
@@ -418,15 +418,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     gap: 0.3rem;
   }
   input[type='range'] {
-    accent-color: #2dd4bf;
+    accent-color: #ffe4c1;
   }
   select {
     font: inherit;
     padding: 0.5rem;
     border-radius: 0.6rem;
-    background: #0b1514;
+    background: #1a1512;
     color: inherit;
-    border: 1px solid #24403c;
+    border: 1px solid #463a30;
   }
 }
 .fd-voice-stage {
@@ -439,8 +439,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   min-height: 0;
   padding: 1rem;
   border-radius: 1.25rem;
-  border: 2px solid #24403c;
-  background: #13211f;
+  border: 2px solid #463a30;
+  background: #28211c;
   color: inherit;
   font: inherit;
   text-align: center;
@@ -452,7 +452,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 }
 .fd-voice-side {
   font-size: 1.3rem;
-  color: #8fb0ab;
+  color: #b09881;
 }
 .fd-voice-code {
   font-size: clamp(4rem, 22vw, 8rem);
@@ -472,12 +472,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   color: #fbbf24;
 }
 .fd-voice-names {
-  color: #8fb0ab;
+  color: #b09881;
 }
 .fd-voice-hint {
   margin-top: 0.5rem;
   font-size: 0.85rem;
-  color: #8fb0ab;
+  color: #b09881;
 }
 .fd-voice-marks {
   display: grid;
@@ -488,7 +488,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   min-height: 4.5rem;
   border-radius: 1rem;
   border: 3px solid color-mix(in srgb, var(--c) 60%, transparent);
-  background: color-mix(in srgb, var(--c) 16%, #13211f);
+  background: color-mix(in srgb, var(--c) 16%, #28211c);
   color: inherit;
   font: inherit;
   font-size: 1.15rem;
@@ -497,7 +497,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 
   &.is-on {
     border-color: var(--c);
-    background: color-mix(in srgb, var(--c) 35%, #13211f);
+    background: color-mix(in srgb, var(--c) 35%, #28211c);
   }
 }
 .fd-voice-controls {

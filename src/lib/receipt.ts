@@ -34,10 +34,10 @@ export type ReceiptData = {
 
 const W = 1080
 const PAD = 48
-const ACCENT = '#0d9488'
-const INK = '#0f172a'
-const MUTED = '#64748b'
-const LINE = '#e2e8f0'
+const ACCENT = '#7E5433'
+const INK = '#2C1E14'
+const MUTED = '#6F5B4B'
+const LINE = '#E7E0D8'
 const FONT = "'Kanit', 'Noto Sans Thai', sans-serif"
 
 const font = (weight: number, size: number) => `${weight} ${size}px ${FONT}`
@@ -181,7 +181,7 @@ export async function drawReceipt(d: ReceiptData): Promise<HTMLCanvasElement> {
     const row = Math.floor(i / cols)
     const x = PAD + col * (cw + gap)
     const top = y + row * (ch + gap)
-    ctx.fillStyle = '#f8fafc'
+    ctx.fillStyle = '#FAF8F5'
     roundRect(ctx, x, top, cw, ch, 22)
     ctx.fill()
     ctx.strokeStyle = LINE
@@ -194,7 +194,7 @@ export async function drawReceipt(d: ReceiptData): Promise<HTMLCanvasElement> {
       ctx.save()
       roundRect(ctx, x, top, cw, ph, 22)
       ctx.clip()
-      ctx.fillStyle = '#e2e8f0'
+      ctx.fillStyle = '#E7E0D8'
       ctx.fillRect(x, top, cw, ph)
       ctx.restore()
       ctx.font = font(400, Math.round(ph * 0.35))
@@ -234,7 +234,7 @@ export async function drawReceipt(d: ReceiptData): Promise<HTMLCanvasElement> {
   y += gridH + 40
 
   // ── สรุป ──
-  ctx.fillStyle = '#f0fdfa'
+  ctx.fillStyle = '#FFF1DE'
   roundRect(ctx, PAD, y, W - PAD * 2, sumH - 30, 26)
   ctx.fill()
   const counts = (['EGG', 'MEAT', 'SOFT'] as CrabType[])

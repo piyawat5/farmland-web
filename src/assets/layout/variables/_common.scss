@@ -2,7 +2,14 @@
     // สีของแอป (เปลี่ยนตามธีมเทศกาล/มืด-สว่าง — lib/theme.ts ตั้งค่าตอนรัน)
     --fd-bar: var(--p-primary-700);
     --fd-active: var(--p-primary-700);
+    --fd-active-text: #ffffff;
     --fd-ground: var(--p-primary-100);
+    // ตัวหนังสือ/ปุ่มบนแถบบน (แถบสีเข้ม = ขาว) · แถบสีอ่อน (ทองหลาง สว่าง) ตั้งทับใน theme/families.ts
+    --fd-on-bar: #ffffff;
+    --fd-on-bar-muted: rgba(255, 255, 255, 0.85);
+    --fd-on-bar-soft: rgba(255, 255, 255, 0.16);
+    --fd-on-bar-line: rgba(255, 255, 255, 0.5);
+    --fd-on-bar-warn: #f59e0b;
     --primary-color: var(--p-primary-color);
     --primary-contrast-color: var(--p-primary-contrast-color);
     --text-color: var(--p-text-color);

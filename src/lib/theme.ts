@@ -1,7 +1,7 @@
 import { computed, reactive } from 'vue'
-import { updatePrimaryPalette } from '@primeuix/themes'
+import { updatePreset } from '@primeuix/themes'
 import { paletteOf } from '@/theme/preset'
-import { familyDef, THEME_FAMILIES, type ThemeFamily, type ThemeMode } from '@/theme/families'
+import { FAMILY_VAR_NAMES, familyDef, THEME_FAMILIES, type ThemeFamily, type ThemeMode } from '@/theme/families'
 
 // ════════════════════════════════════════════════════════════════════
 //  ธีมของแอป: เทศกาล (family) × มืด/สว่าง (mode) + ลดแอนิเมชัน
@@ -47,14 +47,23 @@ export function onThemeChange(fn: ((p: ThemePrefs) => void) | null) {
   persistRemote = fn
 }
 
+/** ธีมที่ตั้งให้ PrimeVue แล้ว — preset ตั้งต้นเป็นทองหลางอยู่แล้ว · สลับมืด/สว่างไม่ต้องสร้าง CSS ใหม่ */
+let appliedFamily: ThemeFamily = 'base'
+
 export function applyTheme() {
   const root = document.documentElement
   const def = familyDef(state.themeFamily)
   root.classList.toggle('app-dark', state.themeMode === 'dark')
   root.classList.toggle('fd-still', state.reduceMotion)
   root.style.setProperty('--fd-bar', def.bar[state.themeMode])
-  updatePrimaryPalette(paletteOf(def.palette))
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', def.swatch)
+  for (const name of FAMILY_VAR_NAMES) root.style.removeProperty(name)
+  for (const [name, value] of Object.entries(def.vars?.[state.themeMode] ?? {})) root.style.setProperty(name, value)
+  // สีหลัก + การจับคู่ต่อโหมด (ทองหลาง: สว่างใช้น้ำตาล มืดใช้ครีม · เทศกาล: ค่าเดิมของ Aura)
+  if (appliedFamily !== def.value) {
+    appliedFamily = def.value
+    updatePreset({ semantic: { primary: paletteOf(def.palette), colorScheme: def.scheme } })
+  }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', def.meta?.[state.themeMode] ?? def.swatch)
 }
 
 function commit(patch: Partial<ThemePrefs>) {

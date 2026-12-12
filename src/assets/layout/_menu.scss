@@ -84,10 +84,10 @@
                 background-color: var(--surface-hover);
             }
 
-            // เมนูของหน้าที่อยู่: พื้นสีหลักของธีม ตัวขาว
+            // เมนูของหน้าที่อยู่: พื้นสีหลักของธีม (ทองหลาง = สีเดียวกับปุ่มหลัก)
             &.active-route {
                 font-weight: 700;
-                color: #ffffff;
+                color: var(--fd-active-text);
                 background-color: var(--fd-active);
             }
 

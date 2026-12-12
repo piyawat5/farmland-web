@@ -154,7 +154,7 @@ async function logout() {
 
 <style scoped lang="scss">
 .fd-on-bar {
-  color: #fff !important;
+  color: var(--fd-on-bar) !important;
 }
 .fd-brand {
   white-space: nowrap;
@@ -207,7 +207,7 @@ async function logout() {
   }
 }
 .layout-topbar .layout-topbar-action.fd-on-bar:hover {
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: var(--fd-on-bar-soft);
 }
 
 .fd-avatar-btn {
@@ -215,9 +215,9 @@ async function logout() {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  border: 2px solid var(--fd-on-bar-line);
+  background: var(--fd-on-bar-soft);
+  color: var(--fd-on-bar);
   font-weight: 600;
   font-size: 1.1rem;
   cursor: pointer;
